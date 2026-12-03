@@ -205,6 +205,9 @@ class ChatMockSource implements ChatSource {
   /// Conversation ids received by [send], in order.
   static final sentConversationIds = <String?>[];
 
+  /// `allowReportContext` flags received by [send], in order.
+  static final sentAllowReportContext = <bool?>[];
+
   /// Conversations deleted through [deleteConversation].
   static final deletedConversations = <String>[];
 
@@ -214,6 +217,7 @@ class ChatMockSource implements ChatSource {
   static void reset() {
     _turn = 0;
     sentConversationIds.clear();
+    sentAllowReportContext.clear();
     deletedConversations.clear();
     memoryItems
       ..clear()
@@ -232,8 +236,10 @@ class ChatMockSource implements ChatSource {
     String text, {
     String? conversationId,
     String? displayName,
+    bool? allowReportContext,
   }) async {
     sentConversationIds.add(conversationId);
+    sentAllowReportContext.add(allowReportContext);
     await _settings.latency(Duration(milliseconds: 600 + _random.nextInt(601)));
     final now = DateTime.now().toUtc();
     final id = 'fake_${now.microsecondsSinceEpoch}';
@@ -381,12 +387,10 @@ class FakeAuthSource implements AuthSource {
   const new();
 
   @override
-  Future<UserDto> login({
-    required String email,
-    required String password,
-  }) => Future.error(
-    const ApiException(ApiExceptionKind.unauthorized, statusCode: 401),
-  );
+  Future<UserDto> login({required String email, required String password}) =>
+      Future.error(
+        const ApiException(ApiExceptionKind.unauthorized, statusCode: 401),
+      );
 
   @override
   Future<bool> hasSession() async => true;

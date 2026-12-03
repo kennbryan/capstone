@@ -12,6 +12,7 @@ from .db import ChatSession, Message, SafetyEvent, UserMemory
 from .llm import LLMClient
 from .memory import format_memories
 from .prompts import (
+    ASSESSMENT_CONTEXT_ADDENDUM,
     CONCERN_FOR_OTHER_ADDENDUM,
     GUARD_RETRY,
     MEDICAL_ADDENDUM,
@@ -19,6 +20,7 @@ from .prompts import (
     SUMMARY_DRAFT_SYSTEM,
     chat_system,
 )
+from .wellbeing_context import format_assessment_context
 from .rag.retriever import Hit, Retriever
 from .resources import Resources
 from .safety import output_guard
@@ -105,7 +107,7 @@ class ChatPipeline:
 
         if tri.level == "high" and tri.subject == "self":
             reply, route, sources, actions, help_res = self._crisis(tri)
-        elif tri.intent == "report_request" and tri.level in ("none", "low"):
+        elif tri.intent == "report_request" and tri.level in ("none", "low") and not req.assessment_context:
             reply = self.resources.crisis_templates["report_request"]
             route, sources, help_res = "report", [], []
             actions = [Action(type="open_report", label="Buka menu Rapor")]
@@ -160,7 +162,8 @@ class ChatPipeline:
         ]
         return self.resources.crisis_templates[key], "crisis", [], actions, self.resources.crisis_help
 
-    def _context_block(self, hits: list[Hit], memories, session_summary, display_name) -> str:
+    def _context_block(self, hits: list[Hit], memories, session_summary, display_name,
+                       assessment_context: dict | None = None) -> str:
         if hits:
             materials = "\n\n".join(
                 f"[{h.document.id}] {h.document.title} > {h.chunk.heading}\n{h.chunk.text}" for h in hits
@@ -174,6 +177,8 @@ class ChatPipeline:
         ]
         if session_summary:
             parts.append(f"RINGKASAN PERCAKAPAN SEBELUMNYA DI SESI INI:\n{session_summary}")
+        if assessment_context:
+            parts.append(format_assessment_context(assessment_context))
         if display_name:
             parts.append(f"Nama panggilan pengguna: {display_name}")
         return "\n\n".join(parts)
@@ -198,11 +203,15 @@ class ChatPipeline:
         if tri.intent == "medical_request":
             addenda.append(MEDICAL_ADDENDUM)
             route = "medical_boundary" if route == "rag" else route
+        if req.assessment_context:
+            addenda.append(ASSESSMENT_CONTEXT_ADDENDUM)
+            if tri.intent == "report_request" and route == "rag":
+                route = "report_context"
 
         system = "\n\n".join([
             chat_system(self.settings.bot_name),
             *addenda,
-            self._context_block(hits, memories, session_summary, req.display_name),
+            self._context_block(hits, memories, session_summary, req.display_name, req.assessment_context),
         ])
         messages = [*history, {"role": "user", "content": req.message}]
 
@@ -236,6 +245,8 @@ class ChatPipeline:
             for act_id in out.suggested_activity_ids[:2]:
                 if act := self.resources.activities.get(act_id):
                     actions.append(Action(type="open_activity", label=act["title"], payload={"activity_id": act_id}))
+            if tri.intent == "report_request":
+                actions.append(Action(type="open_report", label="Buka menu Rapor"))
         if out.suggest_psychologist or elevated or tri.intent == "psychologist_request":
             actions.append(Action(type="open_psychologist_chat", label="Chat dengan psikolog"))
             actions.append(Action(type="prepare_summary", label="Siapkan ringkasan untuk psikolog"))

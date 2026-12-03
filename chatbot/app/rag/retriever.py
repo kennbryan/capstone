@@ -36,7 +36,12 @@ class Retriever:
         docs = load_documents(self.kb_dir)
         self.documents = {d.id: d for d in docs}
         self.chunks = [c for d in docs for c in chunk_document(d)]
-        key = corpus_hash(self.chunks, llm.settings.embedding_model)
+        model_id = (
+            f"offline-dev:{llm.settings.embedding_model}"
+            if getattr(llm, "is_offline_dev", False)
+            else llm.settings.embedding_model
+        )
+        key = corpus_hash(self.chunks, model_id)
 
         cache_file = self.cache_dir / f"kb_index_{key}.npy"
         if cache_file.exists():

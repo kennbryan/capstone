@@ -9,6 +9,11 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     session_id: str | None = Field(None, description="Kosongkan untuk memulai sesi baru")
     display_name: str | None = Field(None, max_length=60, description="Nama panggilan opsional")
+    assessment_context: dict | None = Field(
+        default=None,
+        exclude=True,
+        description="Konteks asesmen terotorisasi hanya di memori selama 1 request, tidak pernah disimpan",
+    )
 
 
 class Source(BaseModel):

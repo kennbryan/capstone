@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import DATA_DIR, Settings
+from app.config import DATA_DIR, Settings, get_settings
 from app.db import make_engine, make_session_factory
 from app.memory import MemoryUpdate
 from app.pipeline import ChatOutput, ChatPipeline
@@ -21,6 +21,7 @@ class FakeLLM:
     def __init__(self, settings):
         self.settings = settings
         self.calls: list[str] = []
+        self.last_chat_system: str = ""
         self.chat_reply = "Aku dengar kamu. Coba tarik napas pelan dulu ya."
         self.used_sources: list[str] = []
         self.activities: list[str] = ["napas-lambat"]
@@ -34,6 +35,7 @@ class FakeLLM:
             level = scan(messages[-1]["content"].split("Pesan terbaru pengguna:\n")[-1]).level
             return TriageOutput(risk_level=level, subject="self", intent="emotional_support", rationale="uji")
         if schema is ChatOutput:
+            self.last_chat_system = system
             return ChatOutput(reply=self.chat_reply, used_source_ids=self.used_sources,
                               suggested_activity_ids=self.activities, suggest_psychologist=False)
         if schema is MemoryUpdate:
@@ -56,7 +58,8 @@ class FakeLLM:
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(openai_api_key="test", database_url=f"sqlite:///{(tmp_path / 't.db').as_posix()}",
+    return Settings(_env_file=None, openai_api_key="test",
+                    database_url=f"sqlite:///{(tmp_path / 't.db').as_posix()}",
                     retrieval_min_score=-1.0, memory_update_every=100)
 
 
@@ -74,10 +77,14 @@ async def pipeline(settings, fake_llm, tmp_path):
 
 
 @pytest.fixture
-def client(pipeline):
-    from app.main import app
+def client(pipeline, settings, monkeypatch):
+    import app.main as main_mod
+    import app.mobile_api as mobile_mod
 
-    app.state.pipeline = pipeline
-    with TestClient(app) as c:
+    monkeypatch.setattr(main_mod, "get_settings", lambda: settings)
+    monkeypatch.setattr(mobile_mod, "get_settings", lambda: settings)
+    main_mod.app.state.pipeline = pipeline
+    with TestClient(main_mod.app) as c:
         yield c
-    app.state.pipeline = None
+    main_mod.app.state.pipeline = None
+    get_settings.cache_clear()

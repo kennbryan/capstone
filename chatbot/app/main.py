@@ -8,7 +8,7 @@ from sqlalchemy import delete, select
 
 from .config import DATA_DIR, RUNTIME_DIR, get_settings
 from .db import ChatSession, Message, UserMemory, make_engine, make_session_factory
-from .llm import LLMClient
+from .llm import make_llm_client
 from .memory import update_memory
 from .mobile_api import router as mobile_router
 from .pipeline import ChatPipeline, SessionNotFound
@@ -24,7 +24,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 async def lifespan(app: FastAPI):
     settings = get_settings()
     if not getattr(app.state, "pipeline", None):  # test dapat menyuntikkan pipeline sendiri
-        llm = LLMClient(settings)
+        llm = make_llm_client(settings)
         retriever = Retriever(DATA_DIR / "knowledge_base", RUNTIME_DIR)
         await retriever.build(llm)
         session_factory = make_session_factory(make_engine())
@@ -32,10 +32,13 @@ async def lifespan(app: FastAPI):
     http = None
     if not getattr(app.state, "verifier", None) and settings.supabase_url and settings.supabase_publishable_key:
         # Tanpa redirect dan tanpa proxy dari environment; token pengguna tidak disimpan di client.
-        http = httpx.AsyncClient(timeout=5.0, follow_redirects=False, trust_env=False)
+        http = httpx.AsyncClient(timeout=8.0, follow_redirects=False, trust_env=False)
+        app.state.http_client = http
         app.state.verifier = SupabaseVerifier(settings.supabase_url, settings.supabase_publishable_key, http)
     yield
     if http is not None:
+        app.state.verifier = None
+        app.state.http_client = None
         await http.aclose()
 
 
@@ -46,9 +49,19 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Hanya dibutuhkan saat aplikasi Flutter dijalankan sebagai web (flutter run -d chrome).
+# Hanya dibutuhkan saat aplikasi Flutter dijalankan sebagai web (flutter run -d chrome / edge).
 if origins := [o.strip() for o in get_settings().cors_origins.split(",") if o.strip()]:
-    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
+    wildcard_local = "http://localhost:*" in origins or "http://127.0.0.1:*" in origins
+    explicit_origins = [o for o in origins if not o.endswith(":*")]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=explicit_origins,
+        allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$" if wildcard_local else None,
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Service-Key", "X-User-Id"],
+        allow_credentials=False,
+        expose_headers=["WWW-Authenticate", "Retry-After"],
+    )
 
 app.include_router(mobile_router)
 

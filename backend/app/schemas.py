@@ -12,6 +12,19 @@ class MeResponse(BaseModel):
     email: str
 
 
+class CrisisContactResponse(BaseModel):
+    label: str
+    phone: str
+    description: str | None = None
+
+
+class RemoteConfigResponse(BaseModel):
+    assessmentWebsiteUrl: str = ""
+    whatsappNumber: str | None = None
+    crisisContacts: list[CrisisContactResponse] = Field(default_factory=list)
+    consentVersion: int = 1
+
+
 class ErrorResponse(BaseModel):
     error: str
     message: str

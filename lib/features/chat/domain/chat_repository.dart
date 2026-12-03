@@ -10,6 +10,7 @@ abstract interface class ChatRepository {
     String text, {
     String? conversationId,
     String? displayName,
+    bool? allowReportContext,
   });
 
   /// Deletes the conversation on the server.

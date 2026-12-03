@@ -11,6 +11,7 @@ import 'package:msu_wellbeing/core/storage/secure_storage_service.dart';
 import 'package:msu_wellbeing/core/theme/app_theme.dart';
 import 'package:msu_wellbeing/features/assessment/data/assessment_repository_impl.dart';
 import 'package:msu_wellbeing/features/auth/data/auth_repository_impl.dart';
+import 'package:msu_wellbeing/features/auth/domain/auth_repository.dart';
 import 'package:msu_wellbeing/features/chat/data/chat_repository_impl.dart';
 import 'package:msu_wellbeing/features/chat/data/sources/chat_sources.dart';
 import 'package:msu_wellbeing/features/checkin/data/checkin_repository_impl.dart';
@@ -67,6 +68,9 @@ class TestDeps {
   final MockSettings mockSettings;
   final FakeAppLockService appLock = FakeAppLockService();
 
+  /// Replaces the mock auth repository when set.
+  AuthRepository? authRepository;
+
   /// Replaces the mock check-in backend when set.
   CheckInRepository? checkInRepository;
 
@@ -75,13 +79,16 @@ class TestDeps {
     secureStorageProvider.overrideWithValue(secureStorage),
     appLockServiceProvider.overrideWithValue(appLock),
     // The backend, replaced by fakes (see fakes.dart).
-    authRepositoryProvider.overrideWithValue(
-      AuthRepositoryImpl(
-        const FakeAuthSource(),
-        secureStorage,
-        demoLogin: true,
+    if (authRepository != null)
+      authRepositoryProvider.overrideWithValue(authRepository!)
+    else
+      authRepositoryProvider.overrideWithValue(
+        AuthRepositoryImpl(
+          const FakeAuthSource(),
+          secureStorage,
+          demoLogin: true,
+        ),
       ),
-    ),
     assessmentRepositoryProvider.overrideWithValue(
       AssessmentRepositoryImpl(AssessmentMockSource(mockSettings)),
     ),

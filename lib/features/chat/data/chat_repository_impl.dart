@@ -25,6 +25,7 @@ class ChatRepositoryImpl implements ChatRepository {
     String text, {
     String? conversationId,
     String? displayName,
+    bool? allowReportContext,
   }) {
     // The message text is never logged; only the event name.
     return Result.guard('chat.send', () async {
@@ -32,6 +33,7 @@ class ChatRepositoryImpl implements ChatRepository {
         text,
         conversationId: conversationId,
         displayName: displayName,
+        allowReportContext: allowReportContext,
       );
       final reply = dto.toEntity();
       AppLogger.event('chat.reply', {

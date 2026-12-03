@@ -20,7 +20,7 @@ enum ApiExceptionKind {
 ///
 /// Carries no response body, so it is safe to log.
 class ApiException implements Exception {
-  const new(this.kind, {this.statusCode});
+  const new(this.kind, {this.statusCode, this.emailNotConfirmed = false});
 
   /// Maps any thrown object to an [ApiException].
   factory from(Object error) {
@@ -52,6 +52,10 @@ class ApiException implements Exception {
 
   final ApiExceptionKind kind;
   final int? statusCode;
+
+  /// True when Supabase rejected sign-in specifically because the website
+  /// registration email has not been confirmed yet.
+  final bool emailNotConfirmed;
 
   @override
   String toString() => 'ApiException(${kind.name}, status: $statusCode)';

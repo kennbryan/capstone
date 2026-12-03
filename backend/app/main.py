@@ -1,5 +1,6 @@
 """Run from backend/: python -m uvicorn app.main:app --port 8001."""
 
+import os
 import re
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -7,15 +8,16 @@ from typing import Annotated
 import httpx
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .auth import ApiError, MESSAGES, ProfileService, unauthorized
 from .chat_gateway import CHAT_TIMEOUT_SECONDS, ChatGateway, ChatMessageInput, ChatMessageResponse
-from .config import Settings, load_settings
+from .config import BACKEND_DIR, Settings, load_settings
 from .checkins import CheckInInput, CheckInRange, CheckInResponse, CheckInService
 from .request_limits import JsonBodyLimit
-from .schemas import ErrorResponse, MeResponse
+from .schemas import ErrorResponse, MeResponse, RemoteConfigResponse
 
 bearer = HTTPBearer(auto_error=False)
 PRIVATE_HEADERS = {"Cache-Control": "private, no-store, max-age=0", "Pragma": "no-cache"}
@@ -47,6 +49,25 @@ def chat_gateway(request: Request) -> ChatGateway:
     return request.app.state.chat_gateway
 
 
+def _local_web_cors_enabled(settings: Settings | None) -> bool:
+    if settings is not None:
+        return settings.local_web_cors
+    env_val = os.environ.get("LOCAL_WEB_CORS")
+    if env_val is not None:
+        return env_val.strip().lower() == "true"
+    env_path = BACKEND_DIR / ".env"
+    if not env_path.is_file():
+        return False
+    try:
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if stripped.startswith("LOCAL_WEB_CORS="):
+                return stripped.split("=", 1)[1].strip().strip("\"'").lower() == "true"
+    except OSError:
+        return False
+    return False
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -75,10 +96,24 @@ def create_app(
             application.state.chat_gateway = ChatGateway(
                 configured, chatbot_client, application.state.profile_service,
             )
+            application.state.remote_config = RemoteConfigResponse(
+                assessmentWebsiteUrl=configured.assessment_website_url,
+                whatsappNumber=configured.psychologist_whatsapp_number,
+                consentVersion=configured.consent_version,
+            )
             yield
 
     application = FastAPI(title="MSU Well-being Backend", version="0.2.0", lifespan=lifespan)
     application.add_middleware(JsonBodyLimit)
+    if _local_web_cors_enabled(settings):
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
+            allow_methods=["GET", "POST"],
+            allow_headers=["Authorization", "Content-Type"],
+            allow_credentials=False,
+            expose_headers=["WWW-Authenticate", "Retry-After"],
+        )
 
     @application.middleware("http")
     async def private_response(request: Request, call_next):
@@ -107,6 +142,17 @@ def create_app(
             content={"error": "VALIDATION_ERROR", "message": MESSAGES["VALIDATION_ERROR"]},
             headers=PRIVATE_HEADERS,
         )
+
+    @application.get(
+        "/config",
+        response_model=RemoteConfigResponse,
+        responses={422: {"model": ErrorResponse}},
+        summary="Konfigurasi publik aplikasi pendamping",
+    )
+    async def remote_config(request: Request) -> RemoteConfigResponse:
+        if request.query_params:
+            raise ApiError(422, "VALIDATION_ERROR")
+        return request.app.state.remote_config
 
     @application.get(
         "/me",

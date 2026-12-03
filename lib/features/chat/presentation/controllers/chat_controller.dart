@@ -4,6 +4,8 @@ import 'package:msu_wellbeing/features/auth/presentation/controllers/auth_contro
 import 'package:msu_wellbeing/features/chat/data/chat_repository_impl.dart';
 import 'package:msu_wellbeing/features/chat/domain/entities/chat_message.dart';
 import 'package:msu_wellbeing/features/chat/domain/entities/summary_draft.dart';
+import 'package:msu_wellbeing/features/onboarding/domain/entities/consent_record.dart';
+import 'package:msu_wellbeing/features/onboarding/presentation/controllers/onboarding_controllers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'chat_controller.freezed.dart';
@@ -62,12 +64,17 @@ class ChatController extends _$ChatController {
       ),
     );
 
+    final allowReportContext = ref
+        .read(currentConsentProvider)
+        ?.grantedScopes
+        .contains(ConsentScope.personalizeWithReport);
     final result = await ref
         .read(chatRepositoryProvider)
         .send(
           userMessage.text,
           conversationId: current.conversationId,
           displayName: ref.read(authControllerProvider).value?.displayName,
+          allowReportContext: allowReportContext,
         );
     final latest = state.value ?? current;
     return result.fold<ApiException?>(

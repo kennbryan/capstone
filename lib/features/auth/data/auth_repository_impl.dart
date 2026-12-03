@@ -117,9 +117,11 @@ class AuthRepositoryImpl implements AuthRepository {
 
 @Riverpod(keepAlive: true)
 AuthRepository authRepository(Ref ref) {
+  final allowDemo =
+      AppConfig.demoLoginEnabled && ref.watch(appConfigProvider).demoLogin;
   return AuthRepositoryImpl(
     AuthRemoteSource(ref.watch(dioProvider), ref.watch(sessionSourceProvider)),
     ref.watch(secureStorageProvider),
-    demoLogin: AppConfig.demoLoginEnabled,
+    demoLogin: allowDemo,
   );
 }
