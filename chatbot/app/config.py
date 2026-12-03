@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
 
     openai_api_key: str = ""
+    # Mode pengembangan lokal saat OPENAI_API_KEY belum diisi ("false" | "true" | "auto").
+    # Default "false" menjaga perilaku produksi murni OpenAI. Pada "auto", otomatis memakai
+    # OpenAI asli begitu OPENAI_API_KEY valid diisi.
+    offline_dev_llm: str = "false"
     chat_model: str = "gpt-5.4-mini"
     utility_model: str = "gpt-5.4-nano"
     embedding_model: str = "text-embedding-3-small"
@@ -30,6 +34,14 @@ class Settings(BaseSettings):
     # Supabase Auth: token login aplikasi diverifikasi ke project ini (hanya publishable key).
     supabase_url: str = ""
     supabase_publishable_key: str = ""
+
+    # Integrasi hasil asesmen WellBeing Hub (Stage 10F, default nonaktif/dormant sampai diaktifkan operator)
+    wellbeing_chatbot_context_enabled: bool = False
+    wellbeing_supabase_publishable_key: str = ""
+    wellbeing_chatbot_database_url: str = ""
+    wellbeing_chatbot_db_ca_file: str = "certs/supabase-prod-ca-2021.crt"
+    wellbeing_chatbot_signer_key_hex: str = ""
+    wellbeing_chatbot_audience: str = ""
 
     # Aplikasi mobile (/chatbot/*)
     mobile_demo_tokens: bool = True  # terima token akun demo "demo-session-<userId>"

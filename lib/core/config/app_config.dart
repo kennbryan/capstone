@@ -18,20 +18,30 @@ class AppConfig {
 
   /// Reads `API_BASE_URL`, `CHATBOT_BASE_URL`, `APP_ENV`, `DEMO_LOGIN`,
   /// `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE_KEY`.
-  factory fromEnvironment() => AppConfig(
-    apiBaseUrl: const String.fromEnvironment(
-      'API_BASE_URL',
-      defaultValue: 'https://api.example.invalid',
-    ),
-    chatbotBaseUrl: const String.fromEnvironment('CHATBOT_BASE_URL'),
-    supabaseUrl: const String.fromEnvironment('SUPABASE_URL'),
-    supabasePublishableKey: const String.fromEnvironment(
-      'SUPABASE_PUBLISHABLE_KEY',
-    ),
-    environment: Environment.parse(
-      const String.fromEnvironment('APP_ENV', defaultValue: 'dev'),
-    ),
-  );
+  ///
+  /// When `SUPABASE_URL` is configured, demo accounts default to `false` so
+  /// sign-in strictly requires an account registered on the assessment website.
+  factory fromEnvironment() {
+    const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+    const explicitDemo = bool.hasEnvironment('DEMO_LOGIN')
+        ? bool.fromEnvironment('DEMO_LOGIN')
+        : null;
+    return AppConfig(
+      apiBaseUrl: const String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'https://api.example.invalid',
+      ),
+      chatbotBaseUrl: const String.fromEnvironment('CHATBOT_BASE_URL'),
+      supabaseUrl: supabaseUrl,
+      supabasePublishableKey: const String.fromEnvironment(
+        'SUPABASE_PUBLISHABLE_KEY',
+      ),
+      demoLogin: explicitDemo ?? supabaseUrl.isEmpty,
+      environment: Environment.parse(
+        const String.fromEnvironment('APP_ENV', defaultValue: 'dev'),
+      ),
+    );
+  }
 
   /// Compile-time `DEMO_LOGIN` (default on). With `DEMO_LOGIN=false` the
   /// demo accounts are off and the compiler strips them from the binary.
@@ -82,9 +92,7 @@ class AppConfig {
         throw StateError('SUPABASE_URL must use HTTPS.');
       }
       if (!supabasePublishableKey.startsWith('sb_publishable_')) {
-        throw StateError(
-          'SUPABASE_PUBLISHABLE_KEY must be a publishable key.',
-        );
+        throw StateError('SUPABASE_PUBLISHABLE_KEY must be a publishable key.');
       }
     }
     if (environment.isProd) {

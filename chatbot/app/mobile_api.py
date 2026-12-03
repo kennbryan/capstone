@@ -14,6 +14,7 @@ Identitas pengguna diambil dari header, bukan dari body:
 """
 
 from datetime import datetime, timezone
+from typing import NamedTuple
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -26,6 +27,7 @@ from .memory import update_memory
 from .pipeline import ChatPipeline, SessionNotFound
 from .schemas import ChatRequest
 from .supabase_auth import AuthRejected, AuthUnavailable
+from .wellbeing_context import AssessmentUnavailable, AuthenticationRequired, read_assessment_context
 
 DEMO_TOKEN_PREFIX = "demo-session-"
 
@@ -41,6 +43,7 @@ class MobileMessageIn(CamelModel):
     text: str = Field(min_length=1, max_length=4000)
     conversation_id: str | None = None
     display_name: str | None = Field(None, max_length=60)
+    allow_report_context: bool = True
 
 
 class SourceRefOut(CamelModel):
@@ -95,30 +98,40 @@ def pipeline(request: Request) -> ChatPipeline:
     return request.app.state.pipeline
 
 
-async def current_user(
+class CallerSession(NamedTuple):
+    user_id: str
+    supabase_token: str | None = None
+
+
+async def current_caller(
     request: Request,
     authorization: str | None = Header(None),
     x_service_key: str | None = Header(None),
     x_user_id: str | None = Header(None),
-) -> str:
+) -> CallerSession:
     settings = get_settings()
     if x_user_id and settings.service_api_key and x_service_key == settings.service_api_key:
-        return x_user_id[:64]
+        return CallerSession(x_user_id[:64], None)
     token = (authorization or "").removeprefix("Bearer ").strip()
     if settings.mobile_demo_tokens and token.startswith(DEMO_TOKEN_PREFIX):
         user_id = token.removeprefix(DEMO_TOKEN_PREFIX)
         if 0 < len(user_id) <= 64:
-            return user_id
+            return CallerSession(user_id, None)
     verifier = getattr(request.app.state, "verifier", None)
     if token and verifier is not None:
         try:
-            return await verifier.user_id(token)
+            verified_id = await verifier.user_id(token)
+            return CallerSession(verified_id, token)
         except AuthRejected as e:
             raise HTTPException(e.status_code, "sesi tidak valid atau akun tidak diizinkan",
                                 headers={"WWW-Authenticate": "Bearer"} if e.status_code == 401 else None)
         except AuthUnavailable:
             raise HTTPException(503, "verifikasi sesi belum dapat diproses", headers={"Retry-After": "5"})
     raise HTTPException(401, "sesi tidak dikenali", headers={"WWW-Authenticate": "Bearer"})
+
+
+async def current_user(caller: CallerSession = Depends(current_caller)) -> str:
+    return caller.user_id
 
 
 def _activity_payload(activity: dict) -> dict:
@@ -167,17 +180,33 @@ router = APIRouter(prefix="/chatbot", tags=["mobile"])
 
 
 @router.post("/messages", response_model=MobileMessageOut)
-async def send_message(body: MobileMessageIn, background: BackgroundTasks,
-                       user_id: str = Depends(current_user), p: ChatPipeline = Depends(pipeline)):
-    req = ChatRequest(user_id=user_id, message=body.text, session_id=body.conversation_id,
-                      display_name=body.display_name)
+async def send_message(request: Request, body: MobileMessageIn, background: BackgroundTasks,
+                       caller: CallerSession = Depends(current_caller),
+                       p: ChatPipeline = Depends(pipeline)):
+    settings = get_settings()
+    assessment_ctx = None
+    if caller.supabase_token and body.allow_report_context and settings.wellbeing_chatbot_context_enabled:
+        try:
+            assessment_ctx = await read_assessment_context(
+                caller.supabase_token,
+                settings=settings,
+                http_client=getattr(request.app.state, "http_client", None),
+            )
+        except AuthenticationRequired:
+            raise HTTPException(401, "sesi tidak valid atau akun tidak diizinkan",
+                                headers={"WWW-Authenticate": "Bearer"})
+        except AssessmentUnavailable:
+            raise HTTPException(503, "konteks asesmen sedang tidak tersedia", headers={"Retry-After": "5"})
+
+    req = ChatRequest(user_id=caller.user_id, message=body.text, session_id=body.conversation_id,
+                      display_name=body.display_name, assessment_context=assessment_ctx)
     try:
         response, refresh_memory = await p.handle(req)
     except SessionNotFound:
         # Percakapan lama sudah dihapus atau milik akun lain: mulai percakapan baru.
         response, refresh_memory = await p.handle(req.model_copy(update={"session_id": None}))
     if refresh_memory:
-        background.add_task(update_memory, p.llm, p.db, user_id, response.session_id)
+        background.add_task(update_memory, p.llm, p.db, caller.user_id, response.session_id)
     return to_mobile(response, p)
 
 

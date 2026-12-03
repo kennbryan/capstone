@@ -51,9 +51,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final l10n = context.l10n;
     setState(() {
       _busy = false;
-      _error = switch (failure?.kind) {
+      _error = switch (failure) {
         null => null,
-        ApiExceptionKind.unauthorized => l10n.loginInvalid,
+        ApiException(emailNotConfirmed: true) => l10n.loginEmailUnconfirmed,
+        ApiException(kind: ApiExceptionKind.unauthorized) => l10n.loginInvalid,
         _ => l10n.describeError(failure),
       };
     });
@@ -76,6 +77,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         (config) => config.value?.assessmentWebsiteUrl,
       ),
     );
+    final allowDemo =
+        AppConfig.demoLoginEnabled &&
+        ref.watch(appConfigProvider.select((config) => config.demoLogin));
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -110,7 +114,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           textAlign: TextAlign.center,
                         ),
                       ),
-                      if (AppConfig.demoLoginEnabled)
+                      if (allowDemo)
                         DemoAccountsButton(
                           onPick: (account) => setState(() {
                             _email.text = account.email;

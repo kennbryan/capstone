@@ -50,11 +50,19 @@ class AssessmentRemoteSource implements AssessmentSource {
 
   @override
   Future<List<AssessmentReportDto>> getReports() async {
-    final response = await _dio.get<List<Object?>>('/reports');
-    return [
-      for (final item in response.data!)
-        AssessmentReportDto.fromJson(item! as Map<String, Object?>),
-    ];
+    try {
+      final response = await _dio.get<List<Object?>>('/reports');
+      return [
+        for (final item in response.data!)
+          AssessmentReportDto.fromJson(item! as Map<String, Object?>),
+      ];
+    } on DioException catch (error) {
+      // Raw assessment scores remain server-only (consumed via Stage 10F
+      // chatbot gateway); show the website assessment invite card when the
+      // companion backend does not expose a public `/reports` endpoint.
+      if (error.response?.statusCode == 404) return const [];
+      rethrow;
+    }
   }
 
   @override

@@ -11,6 +11,7 @@ abstract interface class ChatSource {
     String text, {
     String? conversationId,
     String? displayName,
+    bool? allowReportContext,
   });
 
   Future<void> deleteConversation(String conversationId);
@@ -121,6 +122,7 @@ class ChatRemoteSource implements ChatSource {
     String text, {
     String? conversationId,
     String? displayName,
+    bool? allowReportContext,
   }) async {
     final response = await _dio.post<Map<String, Object?>>(
       '/chatbot/messages',
@@ -128,6 +130,7 @@ class ChatRemoteSource implements ChatSource {
         'text': text,
         'conversationId': ?conversationId,
         'displayName': ?displayName,
+        'allowReportContext': ?allowReportContext,
       },
     );
     return ChatMessageDto.fromJson(response.data!);

@@ -1,6 +1,7 @@
 """Load configuration without exposing connection details in errors."""
 
 from pathlib import Path
+import re
 from urllib.parse import urlsplit
 
 from pydantic import SecretStr, ValidationError, field_validator, model_validator
@@ -21,6 +22,10 @@ class Settings(BaseSettings):
     supabase_publishable_key: SecretStr
     chatbot_base_url: SecretStr | None = None
     chatbot_service_key: SecretStr | None = None
+    assessment_website_url: str = ""
+    psychologist_whatsapp_number: str | None = None
+    consent_version: int = 1
+    local_web_cors: bool = False
 
     @field_validator("chatbot_base_url")
     @classmethod
@@ -64,6 +69,48 @@ class Settings(BaseSettings):
         if (self.chatbot_base_url is None) != (self.chatbot_service_key is None):
             raise ValueError("CHATBOT_BASE_URL and CHATBOT_SERVICE_KEY must be configured together")
         return self
+
+    @field_validator("assessment_website_url")
+    @classmethod
+    def validate_website_url(cls, value: str) -> str:
+        raw = value.strip()
+        if not raw:
+            return ""
+        try:
+            url = urlsplit(raw)
+            valid = (
+                url.scheme == "https"
+                and bool(url.hostname)
+                and url.username is None
+                and url.password is None
+                and not url.fragment
+                and not any(char.isspace() or ord(char) < 32 for char in raw)
+            )
+            _ = url.port
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ValueError("ASSESSMENT_WEBSITE_URL must be an HTTPS URL")
+        return raw.rstrip("/") if url.path in ("", "/") and not url.query else raw
+
+    @field_validator("psychologist_whatsapp_number")
+    @classmethod
+    def validate_whatsapp_number(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        raw = value.strip()
+        if not raw:
+            return None
+        if not re.fullmatch(r"[1-9][0-9]{7,15}", raw):
+            raise ValueError("PSYCHOLOGIST_WHATSAPP_NUMBER must contain 8-16 digits without '+'")
+        return raw
+
+    @field_validator("consent_version")
+    @classmethod
+    def validate_consent_version(cls, value: int) -> int:
+        if type(value) is not int or value < 1:
+            raise ValueError("CONSENT_VERSION must be a positive integer")
+        return value
 
     @field_validator("supabase_url")
     @classmethod

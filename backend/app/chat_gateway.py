@@ -6,7 +6,7 @@ from contextlib import aclosing
 from typing import Literal
 
 import httpx
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue, StrictStr, ValidationError, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue, StrictBool, StrictStr, ValidationError, field_validator
 
 from .auth import ApiError, ProfileService
 from .config import Settings
@@ -21,6 +21,7 @@ class ChatMessageInput(BaseModel):
     text: StrictStr = Field(min_length=1, max_length=4000)
     conversationId: StrictStr | None = Field(None, min_length=1, max_length=64)
     displayName: StrictStr | None = Field(None, max_length=60)
+    allowReportContext: StrictBool | None = None
 
     @field_validator("text", "conversationId", "displayName", mode="before")
     @classmethod

@@ -109,7 +109,12 @@ class SupabaseSessionSource implements SessionSource {
         ApiExceptionKind.unauthorized,
         statusCode: 401,
       ),
-      'email_not_confirmed' || 'user_banned' => ApiException(
+      'email_not_confirmed' => ApiException(
+        ApiExceptionKind.forbidden,
+        statusCode: status,
+        emailNotConfirmed: true,
+      ),
+      'user_banned' => ApiException(
         ApiExceptionKind.forbidden,
         statusCode: status,
       ),

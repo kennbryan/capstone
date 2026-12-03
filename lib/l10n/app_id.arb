@@ -112,6 +112,7 @@
   "loginEmailRequired": "Email wajib diisi.",
   "loginPasswordRequired": "Kata sandi wajib diisi.",
   "loginInvalid": "Email atau kata sandi belum sesuai.",
+  "loginEmailUnconfirmed": "Email akunmu belum dikonfirmasi. Buka tautan konfirmasi di email pendaftaran website asesmen terlebih dahulu.",
   "loginRegister": "Belum punya akun? Daftar di website asesmen",
   "loginDemo": "Masuk dengan akun demo",
   "loginDemoTitle": "Akun demo",

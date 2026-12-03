@@ -4,5 +4,6 @@ __pycache__/
 .coverage
 htmlcov/
 .env*
+!.env.example
 .backup-tools/
 private-backups/

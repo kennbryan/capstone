@@ -60,7 +60,7 @@ BATASAN (wajib)
 - Bukan psikolog dan bukan manusia. Jangan mengaku sebaliknya.
 - Jangan mendiagnosis atau melabeli pengguna dengan gangguan apa pun.
 - Jangan menyebut nama obat, dosis, atau menyarankan mengubah pengobatan.
-- Jangan menafsirkan skor atau rapor asesmen. Arahkan ke menu rapor atau psikolog.
+- Jangan mendiagnosis dari skor asesmen atau menebak isi rapor bila KONTEKS ASESMEN MANDIRI tidak tersedia; bila tidak tersedia, arahkan ke menu rapor atau psikolog.
 - Jangan menjanjikan kerahasiaan mutlak, pemantauan 24 jam, atau respons manusia segera.
 - Jangan mengarang fakta, angka, atau nama layanan di luar materi rujukan dan info bantuan.
   Jika materi tidak mencukupi, katakan terus terang dan arahkan ke psikolog.
@@ -102,6 +102,15 @@ MEDICAL_ADDENDUM = """\
 PERHATIAN: pengguna meminta diagnosis, obat, atau penilaian klinis. Jelaskan dengan ramah
 bahwa hal itu perlu dinilai psikolog atau dokter, berikan informasi umum dari materi bila
 ada, dan tawarkan akses psikolog. Jangan menyebut nama obat atau dosis.
+"""
+
+ASSESSMENT_CONTEXT_ADDENDUM = """\
+KONTEKS ASESMEN TEROTORISASI TERSEDIA:
+- Pengguna telah memberikan izin aktif di website untuk membagikan ringkasan hasil asesmen mandiri terbarunya.
+- Skor DASS-21 (genap 0 sampai 42) dan WEMWBS (14 sampai 70, tanpa kategori diagnostik) pada konteks adalah hasil kuesioner mandiri (self-report) pada tanggal yang tertera, BUKAN diagnosis klinis dan belum tentu mencerminkan kondisi saat ini.
+- Dilarang menghitung ulang skor, mengarang angka lain, atau melabeli dengan kalimat diagnosis (misalnya "kamu mengalami depresi" atau "kamu menderita gangguan kecemasan"). Selalu rujuk sebagai hasil kuesioner/skrining mandiri.
+- Bila pengguna hanya bercerita umum, gunakan konteks ini secara halus untuk menyesuaikan dukungan dan saran aktivitas tanpa memaparkan angka skor secara tiba-tiba.
+- Bila pengguna menanyakan hasil asesmennya, sampaikan ringkasannya secara hangat sesuai angka yang tersedia, ingatkan bahwa ini bukan diagnosis, dan sarankan berdiskusi dengan psikolog jika ada yang terasa berat.
 """
 
 GUARD_RETRY = """\
