@@ -15,8 +15,11 @@ import 'package:msu_wellbeing/features/crisis/presentation/screens/crisis_screen
 import 'package:msu_wellbeing/features/home/presentation/screens/home_screen.dart';
 import 'package:msu_wellbeing/features/learn/presentation/screens/article_screen.dart';
 import 'package:msu_wellbeing/features/learn/presentation/screens/breathing_screen.dart';
+import 'package:msu_wellbeing/features/learn/presentation/screens/gratitude_screen.dart';
+import 'package:msu_wellbeing/features/learn/presentation/screens/grounding_screen.dart';
 import 'package:msu_wellbeing/features/learn/presentation/screens/learn_screen.dart';
 import 'package:msu_wellbeing/features/learn/presentation/screens/release_screen.dart';
+import 'package:msu_wellbeing/features/learn/presentation/screens/self_care_screen.dart';
 import 'package:msu_wellbeing/features/learn/presentation/screens/sounds_screen.dart';
 import 'package:msu_wellbeing/features/onboarding/presentation/screens/consent_screen.dart';
 import 'package:msu_wellbeing/features/onboarding/presentation/screens/onboarding_screen.dart';
@@ -112,6 +115,18 @@ GoRouter appRouter(Ref ref) {
                   GoRoute(
                     path: 'sounds',
                     builder: (context, state) => const SoundsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'grounding',
+                    builder: (context, state) => const GroundingScreen(),
+                  ),
+                  GoRoute(
+                    path: 'gratitude',
+                    builder: (context, state) => const GratitudeScreen(),
+                  ),
+                  GoRoute(
+                    path: 'self-care',
+                    builder: (context, state) => const SelfCareScreen(),
                   ),
                 ],
               ),

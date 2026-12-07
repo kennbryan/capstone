@@ -20,6 +20,9 @@ abstract final class AppRoutes {
   static const breathing = '/learn/breathing';
   static const release = '/learn/release';
   static const sounds = '/learn/sounds';
+  static const grounding = '/learn/grounding';
+  static const gratitude = '/learn/gratitude';
+  static const selfCare = '/learn/self-care';
 
   static const profile = '/profile';
   static const privacy = '/profile/privacy';

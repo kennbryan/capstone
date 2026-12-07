@@ -16,6 +16,19 @@ abstract final class SecureKeys {
 
   /// Chat history is stored per user: `chat.history.<userId>`.
   static String chatHistory(String userId) => 'chat.history.$userId';
+
+  /// Gratitude jar entries, per user: `gratitude.jar.<userId>`.
+  static String gratitudeJar(String userId) => 'gratitude.jar.$userId';
+
+  /// Self-care checklist and history, per user: `self.care.<userId>`.
+  static String selfCare(String userId) => 'self.care.$userId';
+
+  /// Values that stay on logout: each user's gratitude jar and self-care
+  /// checklist, so they are still there when the same account signs in
+  /// again on this device. They are keyed by user id, so another account
+  /// never sees them.
+  static bool keptOnLogout(String key) =>
+      key.startsWith('gratitude.jar.') || key.startsWith('self.care.');
 }
 
 /// Encrypted key-value storage for tokens and sensitive user data.
@@ -26,8 +39,9 @@ abstract interface class SecureStorageService {
 
   Future<void> delete(String key);
 
-  /// Removes every stored value. Used on logout.
-  Future<void> deleteAll();
+  /// Removes every stored value except those whose key passes [keep].
+  /// Used on logout.
+  Future<void> deleteAll({bool Function(String key)? keep});
 }
 
 /// [SecureStorageService] backed by `flutter_secure_storage`.
@@ -47,7 +61,16 @@ class FlutterSecureStorageService implements SecureStorageService {
   Future<void> delete(String key) => _storage.delete(key: key);
 
   @override
-  Future<void> deleteAll() => _storage.deleteAll();
+  Future<void> deleteAll({bool Function(String key)? keep}) async {
+    if (keep == null) {
+      await _storage.deleteAll();
+      return;
+    }
+    final keys = (await _storage.readAll()).keys;
+    for (final key in keys) {
+      if (!keep(key)) await _storage.delete(key: key);
+    }
+  }
 }
 
 @Riverpod(keepAlive: true)

@@ -14,5 +14,6 @@ class InMemorySecureStorage implements SecureStorageService {
   Future<void> delete(String key) async => values.remove(key);
 
   @override
-  Future<void> deleteAll() async => values.clear();
+  Future<void> deleteAll({bool Function(String key)? keep}) async =>
+      values.removeWhere((key, _) => keep == null || !keep(key));
 }

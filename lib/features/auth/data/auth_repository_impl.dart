@@ -101,7 +101,7 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> logout() async {
     await _source.logout();
-    await _storage.deleteAll();
+    await _storage.deleteAll(keep: SecureKeys.keptOnLogout);
     AppLogger.event('auth.logout');
   }
 

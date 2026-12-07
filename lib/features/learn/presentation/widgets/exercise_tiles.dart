@@ -9,15 +9,24 @@ import 'package:msu_wellbeing/features/learn/presentation/widgets/learn_ref_disp
 import 'package:msu_wellbeing/l10n/l10n.dart';
 
 /// Horizontal carousel of solid-color tiles, each with its own small
-/// drawing, for the three relaxation exercises.
+/// drawing, for the relaxation exercises.
 class ExerciseCarousel extends StatelessWidget {
   const new({super.key});
 
   static const _exercises = [
     LearnRef(kind: LearnKind.breathing, title: ''),
+    LearnRef(kind: LearnKind.selfCare, title: ''),
     LearnRef(kind: LearnKind.release, title: ''),
+    LearnRef(kind: LearnKind.grounding, title: ''),
+    LearnRef(kind: LearnKind.gratitude, title: ''),
     LearnRef(kind: LearnKind.sounds, title: ''),
   ];
+
+  static Gradient _solid(Color color) => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [color, Color.lerp(color, const Color(0xFF000000), 0.22)!],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +34,12 @@ class ExerciseCarousel extends StatelessWidget {
     Gradient gradientFor(LearnKind kind) => switch (kind) {
       LearnKind.breathing => gradients.brand,
       LearnKind.release => gradients.ai,
-      _ => LinearGradient(colors: [gradients.accent, gradients.accent]),
+      LearnKind.grounding => _solid(gradients.slate),
+      LearnKind.gratitude => _solid(gradients.honey),
+      LearnKind.selfCare => _solid(
+        Color.lerp(gradients.accent, gradients.honey, 0.35)!,
+      ),
+      _ => _solid(gradients.accent),
     };
 
     return SingleChildScrollView(
