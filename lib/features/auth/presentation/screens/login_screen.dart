@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:msu_wellbeing/core/config/app_config.dart';
 import 'package:msu_wellbeing/core/network/api_exception.dart';
 import 'package:msu_wellbeing/core/theme/app_colors.dart';
 import 'package:msu_wellbeing/core/theme/app_spacing.dart';
 import 'package:msu_wellbeing/core/utils/link_launcher.dart';
+import 'package:msu_wellbeing/core/widgets/app_card.dart';
+import 'package:msu_wellbeing/core/widgets/calm_scene.dart';
 import 'package:msu_wellbeing/core/widgets/error_message.dart';
+import 'package:msu_wellbeing/core/widgets/fade_slide_in.dart';
 import 'package:msu_wellbeing/core/widgets/help_button.dart';
-import 'package:msu_wellbeing/core/widgets/illustrations/illustration.dart';
 import 'package:msu_wellbeing/core/widgets/msu_logo.dart';
 import 'package:msu_wellbeing/core/widgets/primary_button.dart';
 import 'package:msu_wellbeing/features/auth/presentation/controllers/auth_controller.dart';
@@ -81,53 +84,57 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         AppConfig.demoLoginEnabled &&
         ref.watch(appConfigProvider.select((config) => config.demoLogin));
 
-    return Scaffold(
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            const _LoginHeader(),
-            Transform.translate(
-              offset: const Offset(0, -AppSpacing.xxl),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screen,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppSizes.maxContentWidth,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: SingleChildScrollView(
+          child: Column(
+            children: [
+              const _LoginHeader(),
+              Transform.translate(
+                offset: const Offset(0, -AppSpacing.xxl),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.screen,
                   ),
-                  child: Column(
-                    children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.xl),
-                          child: _form(l10n, theme),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppSizes.maxContentWidth,
+                    ),
+                    child: Column(
+                      children: [
+                        FadeSlideIn(
+                          index: 1,
+                          child: AppCard(
+                            padding: const EdgeInsets.all(AppSpacing.xl),
+                            child: _form(l10n, theme),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TextButton(
-                        onPressed: websiteUrl == null || websiteUrl.isEmpty
-                            ? null
-                            : () => _openWebsite(websiteUrl),
-                        child: Text(
-                          l10n.loginRegister,
-                          textAlign: TextAlign.center,
+                        const SizedBox(height: AppSpacing.md),
+                        TextButton(
+                          onPressed: websiteUrl == null || websiteUrl.isEmpty
+                              ? null
+                              : () => _openWebsite(websiteUrl),
+                          child: Text(
+                            l10n.loginRegister,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                      ),
-                      if (allowDemo)
-                        DemoAccountsButton(
-                          onPick: (account) => setState(() {
-                            _email.text = account.email;
-                            _password.text = account.password;
-                            _error = null;
-                          }),
-                        ),
-                    ],
+                        if (allowDemo)
+                          DemoAccountsButton(
+                            onPick: (account) => setState(() {
+                              _email.text = account.email;
+                              _password.text = account.password;
+                              _error = null;
+                            }),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -205,8 +212,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
-/// Solid brand header with the MSU logo, a small plant drawing, and the
-/// help button.
+/// Landscape header for the time of day with the MSU logo, the help
+/// button, and the title; the form card rests on its hills.
 class _LoginHeader extends StatelessWidget {
   const new();
 
@@ -215,51 +222,55 @@ class _LoginHeader extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final onBrand = context.gradients.onBrand;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: context.gradients.brand,
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(AppRadius.hero),
-        ),
+    return CalmScene(
+      borderRadius: const BorderRadius.vertical(
+        bottom: Radius.circular(AppRadius.hero),
       ),
+      groundHeight: AppSpacing.xxl * 4,
       child: SafeArea(
         bottom: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.screen,
-            0,
             AppSpacing.sm,
-            AppSpacing.xxl * 2,
+            AppSpacing.md,
+            // Room for the hills below the text.
+            AppSpacing.xxl * 4,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: HelpButton(onBrand: true),
-              ),
               const Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   MsuLogo(size: AppSizes.avatarLg, onBrand: true),
                   Spacer(),
-                  Illustration(
-                    IllustrationKind.growth,
-                    height: AppSizes.illustrationHeader,
-                    onBrand: true,
-                  ),
+                  HelpButton(onBrand: true),
                 ],
               ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                l10n.loginTitle,
-                style: theme.textTheme.headlineMedium?.copyWith(color: onBrand),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                l10n.loginSubtitle,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: onBrand.withValues(alpha: 0.88),
+              const SizedBox(height: AppSpacing.xl),
+              FadeSlideIn(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.loginTitle,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: onBrand,
+                        fontSize: 32,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    FractionallySizedBox(
+                      widthFactor: 0.8,
+                      child: Text(
+                        l10n.loginSubtitle,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: onBrand.withValues(alpha: 0.88),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 ///
 /// | Role     | Size/weight | TextTheme slots                         |
 /// |----------|-------------|-----------------------------------------|
-/// | display  | 28/600      | displaySmall, headlineMedium            |
-/// | title    | 20/600      | headlineSmall, titleLarge               |
+/// | display  | 28/700      | displaySmall, headlineMedium            |
+/// | title    | 20/700      | headlineSmall, titleLarge               |
 /// | subtitle | 16/600      | titleMedium, titleSmall                 |
 /// | body     | 15/400, 1.5 | bodyLarge, bodyMedium                   |
 /// | caption  | 13/400      | bodySmall, labelSmall                   |
@@ -18,6 +18,7 @@ abstract final class AppTypography {
       double size,
       FontWeight weight, {
       double height = 1.4,
+      double letterSpacing = 0,
       Color? color,
     }) {
       return TextStyle(
@@ -25,12 +26,20 @@ abstract final class AppTypography {
         fontSize: size,
         fontWeight: weight,
         height: height,
+        letterSpacing: letterSpacing,
         color: color ?? text,
       );
     }
 
-    final display = style(28, FontWeight.w600, height: 1.25);
-    final title = style(20, FontWeight.w600, height: 1.3);
+    // Headings are bold with slightly tight tracking; body text stays
+    // light and airy.
+    final display = style(
+      28,
+      FontWeight.w700,
+      height: 1.2,
+      letterSpacing: -0.6,
+    );
+    final title = style(20, FontWeight.w700, height: 1.3, letterSpacing: -0.3);
     final subtitle = style(16, FontWeight.w600);
     final body = style(15, FontWeight.w400, height: 1.5);
     final caption = style(13, FontWeight.w400, color: muted);

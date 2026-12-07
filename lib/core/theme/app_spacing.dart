@@ -13,12 +13,12 @@ abstract final class AppSpacing {
   static const double screen = 20;
 }
 
-/// Corner radii.
+/// Corner radii: soft and generous, so surfaces read as calm shapes.
 abstract final class AppRadius {
-  static const double card = 16;
-  static const double tile = 20;
-  static const double hero = 28;
-  static const double button = 12;
+  static const double card = 24;
+  static const double tile = 24;
+  static const double hero = 32;
+  static const double button = 16;
   static const double chip = 999;
 }
 
@@ -58,6 +58,7 @@ abstract final class AppSizes {
   static const double pageDotActive = 28;
   static const double bubbleMaxWidthFactor = 0.8;
   static const double maxContentWidth = 640;
+  static const double navBar = 68;
 }
 
 /// Motion: 200–400 ms with an ease-out-cubic curve; charts draw in a bit

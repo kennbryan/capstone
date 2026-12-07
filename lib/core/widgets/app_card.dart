@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:msu_wellbeing/core/theme/app_shadows.dart';
 import 'package:msu_wellbeing/core/theme/app_spacing.dart';
 
-/// Flat card with an outline border and optional tap handling.
+/// Soft card: borderless and lifted by a faint shadow (hairline border in
+/// dark mode), with optional tap handling.
 class AppCard extends StatelessWidget {
   const new({
     required this.child,
@@ -19,13 +21,19 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(AppRadius.card);
-    return Card(
-      color: color,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: radius,
-        child: Padding(padding: padding, child: child),
+        boxShadow: AppShadows.card(context),
+      ),
+      child: Card(
+        color: color,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Padding(padding: padding, child: child),
+        ),
       ),
     );
   }

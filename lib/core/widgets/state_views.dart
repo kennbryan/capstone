@@ -57,15 +57,46 @@ class EmptyView extends StatelessWidget {
 }
 
 /// Error state that explains the problem in plain words and offers a retry.
+/// [compact] is a single row for cards that sit among others (Beranda), so
+/// a missing connection does not fill the screen with illustrations.
 class ErrorView extends StatelessWidget {
-  const new({required this.error, this.onRetry, super.key});
+  const new({
+    required this.error,
+    this.onRetry,
+    this.compact = false,
+    super.key,
+  });
 
   final Object error;
   final VoidCallback? onRetry;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    if (compact) {
+      final theme = Theme.of(context);
+      return Row(
+        children: [
+          Icon(
+            Icons.cloud_off_outlined,
+            size: AppSizes.iconSm,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              l10n.describeError(error),
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            TextButton(onPressed: onRetry, child: Text(l10n.retry)),
+          ],
+        ],
+      );
+    }
     return _MessageView(
       illustration: IllustrationKind.offline,
       title: l10n.errorTitle,

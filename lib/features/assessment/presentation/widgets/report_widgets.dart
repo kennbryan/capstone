@@ -18,7 +18,10 @@ import 'package:msu_wellbeing/l10n/l10n.dart';
 /// Beranda section with the newest report, or an invitation to take the
 /// assessment on the website.
 class LatestReportSection extends ConsumerWidget {
-  const new({super.key});
+  const new({this.compact = false, super.key});
+
+  /// Clips the summary to two lines (Beranda); the detail has it all.
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,10 +39,14 @@ class LatestReportSection extends ConsumerWidget {
         ),
         switch (reports) {
           AsyncData(:final value) when value.isEmpty => const _NoReportCard(),
-          AsyncData(:final value) => ReportSummaryCard(report: value.first),
+          AsyncData(:final value) => ReportSummaryCard(
+            report: value.first,
+            compact: compact,
+          ),
           AsyncError(:final error) => AppCard(
             child: ErrorView(
               error: error,
+              compact: compact,
               onRetry: () => ref.invalidate(reportsProvider),
             ),
           ),
@@ -52,9 +59,12 @@ class LatestReportSection extends ConsumerWidget {
 
 /// Title, date, plain-language summary, and "Lihat detail".
 class ReportSummaryCard extends StatelessWidget {
-  const new({required this.report, super.key});
+  const new({required this.report, this.compact = false, super.key});
 
   final AssessmentReport report;
+
+  /// Clips the summary to two lines.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +97,12 @@ class ReportSummaryCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          Text(report.summary, style: theme.textTheme.bodyMedium),
+          Text(
+            report.summary,
+            style: theme.textTheme.bodyMedium,
+            maxLines: compact ? 2 : null,
+            overflow: compact ? TextOverflow.ellipsis : null,
+          ),
           const SizedBox(height: AppSpacing.md),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,

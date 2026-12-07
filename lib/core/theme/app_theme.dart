@@ -5,8 +5,9 @@ import 'package:msu_wellbeing/core/theme/app_typography.dart';
 
 /// Builds the light and dark [ThemeData] from the color tokens.
 ///
-/// Surfaces are flat (elevation 0), separated by outline borders or tonal
-/// fills. No gradients, no patterns.
+/// Soft shapes: borderless cards lifted by a faint shadow (a hairline border
+/// in dark mode), generous radii, pill buttons, and tonal secondary
+/// actions. The MSU green stays the one brand color.
 abstract final class AppTheme {
   static ThemeData light() => _build(AppPalette.light, Brightness.light);
 
@@ -55,7 +56,9 @@ abstract final class AppTheme {
       text: p.onSurface,
       muted: p.onSurfaceMuted,
     );
-    final buttonShape = RoundedRectangleBorder(
+    final dark = brightness == Brightness.dark;
+    const buttonShape = StadiumBorder();
+    final roundedShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.button),
     );
     const buttonSize = Size(AppSizes.minTapTarget, AppSizes.minTapTarget);
@@ -64,6 +67,9 @@ abstract final class AppTheme {
       vertical: AppSpacing.md,
     );
     final outlineSide = BorderSide(color: p.outline);
+    // Light cards float on a shadow; dark cards keep a hairline edge.
+    final cardSide = dark ? outlineSide : BorderSide.none;
+    // Fields keep a hairline edge so they read on white sheets too.
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.button),
       borderSide: outlineSide,
@@ -88,7 +94,8 @@ abstract final class AppTheme {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
-        titleTextStyle: text.titleLarge,
+        titleTextStyle: text.headlineSmall,
+        actionsPadding: const EdgeInsets.only(right: AppSpacing.md),
       ),
       cardTheme: CardThemeData(
         color: p.surfaceCard,
@@ -97,7 +104,7 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          side: outlineSide,
+          side: cardSide,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -109,14 +116,16 @@ abstract final class AppTheme {
           elevation: 0,
         ),
       ),
+      // Secondary actions are tonal pills rather than outlined boxes.
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: buttonSize,
           padding: buttonPadding,
           shape: buttonShape,
           textStyle: text.labelLarge,
-          foregroundColor: p.primary,
-          side: outlineSide,
+          foregroundColor: p.onPrimaryContainer,
+          backgroundColor: p.primaryContainer,
+          side: BorderSide.none,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -136,14 +145,14 @@ abstract final class AppTheme {
         border: inputBorder,
         enabledBorder: inputBorder,
         focusedBorder: inputBorder.copyWith(
-          borderSide: BorderSide(color: p.primary, width: 2),
+          borderSide: BorderSide(color: p.primary, width: 1.5),
         ),
         errorBorder: inputBorder.copyWith(
           borderSide: BorderSide(color: p.onSurfaceMuted),
         ),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.md,
+          horizontal: AppSpacing.lg + AppSpacing.xs,
+          vertical: AppSpacing.lg,
         ),
         hintStyle: text.bodyMedium?.copyWith(color: p.onSurfaceMuted),
       ),
@@ -151,7 +160,7 @@ abstract final class AppTheme {
         backgroundColor: p.surfaceCard,
         selectedColor: p.primaryContainer,
         labelStyle: text.labelMedium,
-        side: outlineSide,
+        side: cardSide,
         shape: const StadiumBorder(),
         showCheckmark: false,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
@@ -159,16 +168,37 @@ abstract final class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: p.surfaceCard,
         indicatorColor: p.primaryContainer,
+        indicatorShape: const StadiumBorder(),
         elevation: 0,
+        height: AppSizes.navBar,
         surfaceTintColor: Colors.transparent,
-        labelTextStyle: WidgetStatePropertyAll(text.labelMedium),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => text.labelSmall?.copyWith(
+            fontSize: 12,
+            color: states.contains(WidgetState.selected)
+                ? p.onSurface
+                : p.onSurfaceMuted,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+          ),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? p.onPrimaryContainer
+                : p.onSurfaceMuted,
+          ),
+        ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
           minimumSize: buttonSize,
-          selectedBackgroundColor: p.primaryContainer,
-          selectedForegroundColor: p.onPrimaryContainer,
+          backgroundColor: p.surfaceCard,
+          selectedBackgroundColor: p.primary,
+          selectedForegroundColor: p.onPrimary,
           side: outlineSide,
+          shape: buttonShape,
           textStyle: text.labelLarge,
         ),
       ),
@@ -181,7 +211,7 @@ abstract final class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.onSurface,
         contentTextStyle: text.bodyMedium?.copyWith(color: p.surface),
-        shape: buttonShape,
+        shape: roundedShape,
         elevation: 0,
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -191,7 +221,7 @@ abstract final class AppTheme {
         elevation: 0,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(AppRadius.card),
+            top: Radius.circular(AppRadius.hero),
           ),
         ),
       ),
@@ -200,7 +230,7 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
+          borderRadius: BorderRadius.circular(AppRadius.hero),
         ),
       ),
       listTileTheme: ListTileThemeData(
@@ -208,12 +238,20 @@ abstract final class AppTheme {
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.screen,
         ),
-        titleTextStyle: text.bodyLarge,
+        titleTextStyle: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
         subtitleTextStyle: text.bodySmall,
+        minVerticalPadding: AppSpacing.md,
+      ),
+      switchTheme: SwitchThemeData(
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.transparent
+              : p.outline,
+        ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: p.primary,
-        linearTrackColor: p.outline,
+        linearTrackColor: p.primaryContainer,
       ),
     );
   }

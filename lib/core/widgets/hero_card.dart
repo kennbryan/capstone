@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:msu_wellbeing/core/theme/app_colors.dart';
+import 'package:msu_wellbeing/core/theme/app_shadows.dart';
 import 'package:msu_wellbeing/core/theme/app_spacing.dart';
 
-/// Solid brand card with soft decorative circles, for hero content. Flat:
-/// no shadow, per the design system.
+/// Brand card for hero content: a deep diagonal fill with a soft light in
+/// the top corner (a radial highlight, not a blur), resting on a tinted
+/// glow.
 class HeroCard extends StatelessWidget {
   const new({
     required this.child,
@@ -28,7 +30,11 @@ class HeroCard extends StatelessWidget {
     final fill = gradient ?? gradients.brand;
     final borderRadius = BorderRadius.circular(radius);
     return DecoratedBox(
-      decoration: BoxDecoration(gradient: fill, borderRadius: borderRadius),
+      decoration: BoxDecoration(
+        gradient: fill,
+        borderRadius: borderRadius,
+        boxShadow: AppShadows.glow(context, fill.colors.first),
+      ),
       child: ClipRRect(
         borderRadius: borderRadius,
         child: Material(
@@ -37,20 +43,20 @@ class HeroCard extends StatelessWidget {
             onTap: onTap,
             child: Stack(
               children: [
-                Positioned(
-                  top: -AppSizes.heroBubble / 2,
-                  right: -AppSizes.heroBubble / 3,
-                  child: _Bubble(
-                    size: AppSizes.heroBubble,
-                    color: gradients.onBrand.withValues(alpha: 0.10),
-                  ),
-                ),
-                Positioned(
-                  bottom: -AppSizes.heroBubble / 2.5,
-                  right: AppSizes.heroBubble / 2,
-                  child: _Bubble(
-                    size: AppSizes.heroBubble / 1.6,
-                    color: gradients.onBrand.withValues(alpha: 0.07),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(0.9, -1.1),
+                          radius: 1.1,
+                          colors: [
+                            gradients.onBrand.withValues(alpha: 0.18),
+                            gradients.onBrand.withValues(alpha: 0),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 Padding(padding: padding, child: child),
@@ -61,22 +67,6 @@ class HeroCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Bubble extends StatelessWidget {
-  const new({required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    ),
-  );
 }
 
 /// Rounded square with a solid brand fill and a white icon.
@@ -100,9 +90,32 @@ class GradientIconBadge extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         gradient: gradient ?? gradients.brand,
-        borderRadius: BorderRadius.circular(size * 0.32),
+        borderRadius: BorderRadius.circular(size * 0.36),
       ),
       child: Icon(icon, color: gradients.onBrand, size: size * 0.55),
+    );
+  }
+}
+
+/// Rounded square with a light tonal fill and a colored icon, for list
+/// rows and settings.
+class TonalIconBadge extends StatelessWidget {
+  const new({required this.icon, this.size = AppSizes.avatar, super.key});
+
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(size * 0.36),
+      ),
+      child: Icon(icon, color: scheme.onPrimaryContainer, size: size * 0.5),
     );
   }
 }

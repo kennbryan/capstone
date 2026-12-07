@@ -29,6 +29,8 @@ class AppPalette {
     required this.skyTop,
     required this.skyBottom,
     required this.sun,
+    required this.honey,
+    required this.slate,
     required this.moods,
   });
 
@@ -38,11 +40,11 @@ class AppPalette {
     onPrimary: Color(0xFFFFFFFF),
     primaryContainer: Color(0xFFE3F2E9),
     onPrimaryContainer: Color(0xFF0F3D26),
-    surface: Color(0xFFF6F8F6),
+    surface: Color(0xFFF2F6F3),
     surfaceCard: Color(0xFFFFFFFF),
     onSurface: Color(0xFF1C2420),
     onSurfaceMuted: Color(0xFF5E6A63),
-    outline: Color(0xFFDDE3DF),
+    outline: Color(0xFFE1E8E3),
     assistant: Color(0xFFE8EEF8),
     onAssistant: Color(0xFF1F2D44),
     crisis: Color(0xFFB3261E),
@@ -57,6 +59,8 @@ class AppPalette {
     skyTop: Color(0xFFD7EFE2),
     skyBottom: Color(0xFFF4FAF6),
     sun: Color(0xFFF2D38B),
+    honey: Color(0xFF8C6420),
+    slate: Color(0xFF2F6670),
     moods: [
       Color(0xFF8C97AD),
       Color(0xFF8FAABD),
@@ -90,6 +94,8 @@ class AppPalette {
     skyTop: Color(0xFF1B2D24),
     skyBottom: Color(0xFF151A17),
     sun: Color(0xFFB89A55),
+    honey: Color(0xFF6E5019),
+    slate: Color(0xFF26535B),
     moods: [
       Color(0xFF7D879B),
       Color(0xFF7F9AAD),
@@ -132,6 +138,11 @@ class AppPalette {
   final Color skyTop;
   final Color skyBottom;
   final Color sun;
+
+  /// Warm and cool tile fills for the gratitude and grounding exercises
+  /// (white text keeps ≥ 4.5:1 on both).
+  final Color honey;
+  final Color slate;
 
   /// Calm mood scale from 1 (very heavy) to 5 (very good). No red.
   final List<Color> moods;
@@ -223,23 +234,34 @@ class AppGradients extends ThemeExtension<AppGradients> {
     required this.moods,
     required this.onBrand,
     required this.accent,
+    required this.honey,
+    required this.slate,
   });
 
-  /// Every fill is a flat tonal color (both stops equal): the design uses
-  /// calm solid surfaces, not color gradients.
+  /// Brand and AI fills are a gentle diagonal from the token color to a
+  /// deeper shade of the same hue (white text stays above 4.5:1 on both
+  /// stops); the tonal fills stay flat.
   factory fromPalette(AppPalette p) => AppGradients(
-    brand: _flat(p.brandStart),
-    ai: _flat(p.aiStart),
+    brand: _deepen(p.brandStart, p.scrim),
+    ai: _deepen(p.aiStart, p.scrim),
     soft: _flat(p.primaryContainer),
     sky: _flat(p.skyTop),
     sun: p.sun,
     moods: p.moods,
     onBrand: const Color(0xFFFFFFFF),
     accent: p.brandEnd,
+    honey: p.honey,
+    slate: p.slate,
   );
 
   static LinearGradient _flat(Color color) =>
       LinearGradient(colors: [color, color]);
+
+  static LinearGradient _deepen(Color color, Color shade) => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [color, Color.lerp(color, shade, 0.28)!],
+  );
 
   /// Hero headers, primary highlights.
   final LinearGradient brand;
@@ -263,6 +285,10 @@ class AppGradients extends ThemeExtension<AppGradients> {
   /// Calm teal for a third solid surface (the sounds exercise tile).
   final Color accent;
 
+  /// Exercise tile fills for gratitude (warm) and grounding (cool).
+  final Color honey;
+  final Color slate;
+
   /// Color for a mood value from 1 to 5.
   Color mood(int value) => moods[(value - 1).clamp(0, moods.length - 1)];
 
@@ -276,6 +302,8 @@ class AppGradients extends ThemeExtension<AppGradients> {
     List<Color>? moods,
     Color? onBrand,
     Color? accent,
+    Color? honey,
+    Color? slate,
   }) {
     return AppGradients(
       brand: brand ?? this.brand,
@@ -286,6 +314,8 @@ class AppGradients extends ThemeExtension<AppGradients> {
       moods: moods ?? this.moods,
       onBrand: onBrand ?? this.onBrand,
       accent: accent ?? this.accent,
+      honey: honey ?? this.honey,
+      slate: slate ?? this.slate,
     );
   }
 
@@ -304,6 +334,8 @@ class AppGradients extends ThemeExtension<AppGradients> {
       ],
       onBrand: Color.lerp(onBrand, other.onBrand, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
+      honey: Color.lerp(honey, other.honey, t)!,
+      slate: Color.lerp(slate, other.slate, t)!,
     );
   }
 }
@@ -314,4 +346,11 @@ extension AppColorsContext on BuildContext {
       Theme.of(this).extension<AppColorsExtension>()!;
 
   AppGradients get gradients => Theme.of(this).extension<AppGradients>()!;
+
+  /// [color] made readable as text or an icon on the page surface. The
+  /// deep fill colors (ai, honey, slate) sink into the dark surface, so in
+  /// dark mode they are lifted toward white; light mode keeps them as is.
+  Color ink(Color color) => Theme.of(this).brightness == Brightness.dark
+      ? Color.lerp(color, const Color(0xFFFFFFFF), 0.5)!
+      : color;
 }
