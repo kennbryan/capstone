@@ -23,7 +23,7 @@ void main() {
       expect(guardRedirect(_state(ready: false), AppRoutes.splash), isNull);
     });
 
-    test('follows lock → onboarding → consent → login order', () {
+    test('follows lock → onboarding → login → consent order', () {
       final everythingMissing = _state(
         locked: true,
         onboardingSeen: false,
@@ -40,9 +40,25 @@ void main() {
       );
       expect(
         guardRedirect(_state(consentValid: false, authenticated: false), '/'),
-        AppRoutes.consent,
+        AppRoutes.login,
       );
       expect(guardRedirect(_state(authenticated: false), '/home'), '/login');
+      expect(
+        guardRedirect(_state(consentValid: false), '/home'),
+        AppRoutes.consent,
+      );
+    });
+
+    test('logout (session and consent wiped) lands on login', () {
+      final loggedOut = _state(authenticated: false, consentValid: false);
+      expect(guardRedirect(loggedOut, AppRoutes.profile), AppRoutes.login);
+      expect(guardRedirect(loggedOut, AppRoutes.login), isNull);
+    });
+
+    test('a signed-in user without consent stays on consent', () {
+      final noConsent = _state(consentValid: false);
+      expect(guardRedirect(noConsent, AppRoutes.login), AppRoutes.consent);
+      expect(guardRedirect(noConsent, AppRoutes.consent), isNull);
     });
 
     test('leaves gate screens once everything is satisfied', () {

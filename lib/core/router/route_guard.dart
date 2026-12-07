@@ -18,8 +18,12 @@ class GateState {
   final bool authenticated;
 }
 
-/// Redirect order: app lock → onboarding seen → consent given →
-/// authenticated → requested route. Returns null to stay on [location].
+/// Redirect order: app lock → onboarding seen → authenticated →
+/// consent given → requested route. Returns null to stay on [location].
+///
+/// Login comes before consent because consent belongs to the signed-in
+/// user: logout wipes it, so signing out lands on login, and the next
+/// account gives its own consent after signing in.
 ///
 /// The crisis screen is reachable from every state once startup is ready.
 String? guardRedirect(GateState state, String location) {
@@ -29,8 +33,8 @@ String? guardRedirect(GateState state, String location) {
   if (location == AppRoutes.crisis) return null;
   if (state.locked) return goTo(AppRoutes.lock);
   if (!state.onboardingSeen) return goTo(AppRoutes.onboarding);
-  if (!state.consentValid) return goTo(AppRoutes.consent);
   if (!state.authenticated) return goTo(AppRoutes.login);
+  if (!state.consentValid) return goTo(AppRoutes.consent);
   if (AppRoutes.gates.contains(location)) return AppRoutes.home;
   return null;
 }

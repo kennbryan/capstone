@@ -8,7 +8,9 @@ void main() {
   testWidgets('requires the mandatory toggle and records consent', (
     tester,
   ) async {
-    final deps = await TestDeps.create(prefs: {'onboarding.seen': true});
+    // Consent comes right after sign-in.
+    final deps = await TestDeps.signedIn();
+    deps.secureStorage.values.remove(SecureKeys.consentHistory);
     await pumpApp(tester, deps);
 
     expect(find.text('Persetujuan data'), findsOneWidget);
@@ -27,10 +29,7 @@ void main() {
     await tester.tap(agree);
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Gunakan akun yang sama dengan website asesmen MSU.'),
-      findsOneWidget,
-    );
+    expect(find.byType(NavigationBar), findsOneWidget);
     final stored = deps.secureStorage.values[SecureKeys.consentHistory]!;
     expect(stored, contains('processData'));
     expect(stored, isNot(contains('personalizeWithReport')));

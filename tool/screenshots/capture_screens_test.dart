@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:msu_wellbeing/core/storage/secure_storage_service.dart';
+import 'package:msu_wellbeing/features/auth/data/sources/demo_accounts.dart';
 
 import '../../test/helpers/fakes.dart';
 import '../../test/helpers/pump_app.dart';
@@ -122,6 +123,11 @@ void main() {
     await _shot('04_onboarding_3');
     await tester.tap(find.text('Mulai'));
     await tester.pumpAndSettle();
+    await _shot('07_login');
+    await tester.enterText(find.byType(TextFormField).at(0), 'rani@msu.demo');
+    await tester.enterText(find.byType(TextFormField).at(1), demoPassword);
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pumpAndSettle();
     await _shot('05_consent');
     await tester.tap(
       find.text('Proses data saya agar aplikasi bisa digunakan'),
@@ -129,9 +135,6 @@ void main() {
     await tester.pumpAndSettle();
     await _scrollTo(tester, find.text('Setuju dan lanjutkan'), at: 0.7);
     await _shot('06_consent_bottom');
-    await tester.tap(find.text('Setuju dan lanjutkan'));
-    await tester.pumpAndSettle();
-    await _shot('07_login');
   });
 
   testWidgets('01b lock', (tester) async {

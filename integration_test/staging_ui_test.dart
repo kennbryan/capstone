@@ -77,8 +77,12 @@ Future<void> _logout(WidgetTester tester) async {
   );
   await _tap(tester, find.text('Keluar'));
   await _tap(tester, find.text('Keluar').last);
-  // Logout also withdraws consent, so the next user gives it again.
-  await _giveConsent(tester);
+  // Logout lands on the login screen; consent is asked again after the
+  // next sign-in because logout withdraws it.
+  await _waitFor(
+    tester,
+    find.text('Gunakan akun yang sama dengan website asesmen MSU.'),
+  );
 }
 
 Future<void> _giveConsent(WidgetTester tester) async {
@@ -87,10 +91,6 @@ Future<void> _giveConsent(WidgetTester tester) async {
     find.text('Proses data saya agar aplikasi bisa digunakan'),
   );
   await _tap(tester, find.text('Setuju dan lanjutkan'));
-  await _waitFor(
-    tester,
-    find.text('Gunakan akun yang sama dengan website asesmen MSU.'),
-  );
 }
 
 void main() {
@@ -112,7 +112,6 @@ void main() {
     // Let the test framework, not the app's handler, report errors.
     FlutterError.onError = onError;
     await _tap(tester, find.text('Lewati'));
-    await _giveConsent(tester);
 
     // 1. Wrong password: a calm message, still on the login screen.
     await _login(tester, _emailA, 'salah-$_password');
@@ -121,6 +120,7 @@ void main() {
 
     // 1. Account A signs in; the greeting comes from /me.
     await _login(tester, _emailA, _password);
+    await _giveConsent(tester);
     await _waitFor(tester, find.textContaining('Halo, Admin'));
 
     // 2. Save today's mood from the UI and read it back over HTTP.
@@ -173,6 +173,7 @@ void main() {
     await _logout(tester);
     expect(Supabase.instance.client.auth.currentSession, isNull);
     await _login(tester, _emailB, _password);
+    await _giveConsent(tester);
     await _waitFor(tester, find.textContaining('Halo, Tester'));
     await _waitFor(tester, find.text('Ketuk satu wajah, langsung tersimpan.'));
     expect(find.text('Hari ini: Sangat baik'), findsNothing);

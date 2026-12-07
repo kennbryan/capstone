@@ -8,13 +8,12 @@ import '../../../helpers/fakes.dart';
 import '../../../helpers/in_memory_secure_storage.dart';
 
 void main() {
-  test('there are five demo accounts with unique ids and emails', () {
-    expect(demoAccounts, hasLength(5));
-    expect(demoAccounts.map((a) => a.id).toSet(), hasLength(5));
-    expect(demoAccounts.map((a) => a.email).toSet(), hasLength(5));
+  test('only one demo account is left', () {
+    expect(demoAccounts, [demoAccount]);
+    expect(demoAccount.email, 'rani@msu.demo');
   });
 
-  test('every demo account signs in on the device', () async {
+  test('the demo account signs in on the device', () async {
     final storage = InMemorySecureStorage();
     final repo = AuthRepositoryImpl(
       const FakeAuthSource(),

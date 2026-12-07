@@ -49,7 +49,7 @@ flutter run --dart-define=API_BASE_URL=https://<backend-host>
 | `API_BASE_URL` | `https://api.example.invalid` | Backend base URL (HTTPS required outside `dev`) |
 | `CHATBOT_BASE_URL` | same as `API_BASE_URL` | Chatbot service for the Asisten AI chat (`chatbot/`) |
 | `APP_ENV` | `dev` | `dev` / `staging` / `prod` (verbose logs off in `prod`) |
-| `DEMO_LOGIN` | `true` | Enables the five demo accounts (must be `false` in `prod`) |
+| `DEMO_LOGIN` | `true` | Enables the demo account (must be `false` in `prod`) |
 
 Never commit real URLs, keys, or phone numbers.
 
@@ -85,17 +85,9 @@ memory is under *Profil > Memori Asisten AI*.
 
 ### Demo accounts
 
-Five accounts sign in **on the device** (no backend needed). The password
-for all of them is `MsuDemo#2026`. On the login screen, *Masuk dengan akun
-demo* fills them in for you.
-
-| Email | Name | Persona |
-|---|---|---|
-| `rani@msu.demo` | Rani | Mahasiswi tingkat 2 |
-| `dimas@msu.demo` | Dimas | Mahasiswa tingkat akhir |
-| `aisyah@msu.demo` | Aisyah | Mahasiswi baru |
-| `budi@msu.demo` | Pak Budi | Jamaah MSU |
-| `salsa@msu.demo` | Bu Salsa | Dosen dan civitas akademika |
+One account signs in **on the device** (no backend needed):
+`rani@msu.demo` (Rani), password `MsuDemo#2026`. On the login screen,
+*Masuk dengan akun demo* fills it in for you.
 
 Any other email and password go to the backend `POST /auth/login`. Build
 with `--dart-define=DEMO_LOGIN=false` to remove the demo accounts; a `prod`

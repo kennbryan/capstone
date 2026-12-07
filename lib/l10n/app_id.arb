@@ -115,8 +115,6 @@
   "loginEmailUnconfirmed": "Email akunmu belum dikonfirmasi. Buka tautan konfirmasi di email pendaftaran website asesmen terlebih dahulu.",
   "loginRegister": "Belum punya akun? Daftar di website asesmen",
   "loginDemo": "Masuk dengan akun demo",
-  "loginDemoTitle": "Akun demo",
-  "loginDemoBody": "Akun untuk mencoba aplikasi. Ketuk salah satu akun untuk mengisi email dan kata sandi.",
 
   "homeGreeting": "Halo, {name}",
   "@homeGreeting": {"placeholders": {"name": {"type": "String"}}},

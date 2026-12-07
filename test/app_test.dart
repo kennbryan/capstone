@@ -5,7 +5,7 @@ import 'package:msu_wellbeing/features/auth/data/sources/demo_accounts.dart';
 import 'helpers/pump_app.dart';
 
 void main() {
-  testWidgets('first run: onboarding → consent → login → home', (tester) async {
+  testWidgets('first run: onboarding → login → consent → home', (tester) async {
     final deps = await TestDeps.create();
     await pumpApp(tester, deps);
 
@@ -18,6 +18,11 @@ void main() {
     await tester.tap(find.text('Mulai'));
     await tester.pumpAndSettle();
 
+    await tester.enterText(find.byType(TextFormField).at(0), 'rani@msu.demo');
+    await tester.enterText(find.byType(TextFormField).at(1), demoPassword);
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Persetujuan data'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Setuju dan lanjutkan'), 200);
     await tester.tap(
@@ -25,11 +30,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Setuju dan lanjutkan'));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextFormField).at(0), 'rani@msu.demo');
-    await tester.enterText(find.byType(TextFormField).at(1), demoPassword);
-    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsOneWidget);
