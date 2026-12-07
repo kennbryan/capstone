@@ -18,14 +18,18 @@ Future<void> _reveal(WidgetTester tester, Finder finder) async {
 void main() {
   setUp(CheckInMockSource.reset);
 
-  testWidgets('shows greeting, check-in, latest report, and actions', (
+  testWidgets('shows greeting, check-in, actions, and latest report', (
     tester,
   ) async {
     await pumpApp(tester, await TestDeps.signedIn());
 
     expect(find.text('Halo, Rani'), findsOneWidget);
     expect(find.text('Bagaimana perasaanmu hari ini?'), findsOneWidget);
-    expect(find.text('Langkah kecil hari ini'), findsOneWidget);
+    // Support sits right under the hero.
+    expect(find.text('Cerita ke Asisten'), findsOneWidget);
+    expect(find.text('Hubungi Psikolog'), findsOneWidget);
+    // The next step only appears once today is checked in.
+    expect(find.text('Langkah kecil hari ini'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('7 hari terakhir'),
       120,
@@ -38,12 +42,6 @@ void main() {
       scrollable: _page,
     );
     expect(find.text('Lihat detail'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Cerita ke Asisten'),
-      200,
-      scrollable: _page,
-    );
-    expect(find.text('Hubungi Psikolog'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Mungkin bermanfaat'),
       200,
@@ -79,12 +77,14 @@ void main() {
     );
     await pumpApp(tester, deps);
 
+    // Beranda shows a one-row error with a retry, not a full error page.
     await tester.scrollUntilVisible(
-      find.text('Ada kendala'),
+      find.text('Coba lagi'),
       200,
       scrollable: _page,
     );
-    expect(find.text('Coba lagi'), findsWidgets);
+    expect(find.text('Coba lagi'), findsOneWidget);
+    expect(find.text('Ada kendala'), findsNothing);
   });
 
   testWidgets('one tap saves the check-in and adapts the suggestion', (
@@ -92,19 +92,22 @@ void main() {
   ) async {
     await pumpApp(tester, await TestDeps.signedIn());
 
-    expect(find.text('Mulai harimu dengan tenang'), findsOneWidget);
+    expect(find.text('Langkah kecil hari ini'), findsNothing);
     await tester.tap(find.bySemanticsLabel('Kurang baik'));
     await tester.pumpAndSettle();
 
     expect(find.text('Hari ini: Kurang baik'), findsOneWidget);
     expect(find.text('Terima kasih sudah check-in hari ini'), findsOneWidget);
+    await _reveal(tester, find.text('Langkah kecil hari ini'));
     expect(find.text('Hari ini terasa berat'), findsOneWidget);
     expect(find.text('Hubungi psikolog'), findsOneWidget);
 
+    await _reveal(tester, find.text('Ubah'));
     await tester.tap(find.text('Ubah'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Sangat baik'));
     await tester.pumpAndSettle();
+    await _reveal(tester, find.text('Senang mendengarnya'));
     expect(find.text('Senang mendengarnya'), findsOneWidget);
   });
 

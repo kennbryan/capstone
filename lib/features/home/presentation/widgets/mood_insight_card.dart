@@ -19,9 +19,20 @@ class MoodInsightCard extends ConsumerWidget {
     return AppCard(
       child: switch (week) {
         AsyncData(:final value) => _content(context, value),
-        AsyncError(:final error) => ErrorView(
-          error: error,
-          onRetry: () => ref.invalidate(checkInControllerProvider),
+        AsyncError(:final error) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              context.l10n.homeMoodTitle,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ErrorView(
+              error: error,
+              compact: true,
+              onRetry: () => ref.invalidate(checkInControllerProvider),
+            ),
+          ],
         ),
         _ => const LoadingView(compact: true),
       },

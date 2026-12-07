@@ -9,19 +9,59 @@ import 'package:msu_wellbeing/features/checkin/presentation/controllers/checkin_
 import 'package:msu_wellbeing/features/home/presentation/controllers/home_insights.dart';
 import 'package:msu_wellbeing/l10n/l10n.dart';
 
-/// "Untukmu hari ini": a gentle next step that adapts to today's check-in,
-/// so the app responds as soon as the user tells it how they feel.
+/// "Langkah kecil hari ini": a gentle next step that adapts to today's
+/// check-in. Before the check-in the hero is the one thing to do, so the
+/// card stays hidden; it slides in as soon as the user says how they feel,
+/// so the app visibly responds.
 class DailyFocusCard extends ConsumerWidget {
   const new({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final week = ref.watch(checkInControllerProvider);
-    if (!week.hasValue) return const SizedBox.shrink();
+    final focus = dailyFocusFor(week.value?.today?.mood);
+    final visible = week.hasValue && focus != DailyFocus.start;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : AppDurations.long;
+    return AnimatedSize(
+      duration: duration,
+      curve: AppDurations.curve,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: duration,
+        switchInCurve: AppDurations.curve,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 0.08),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: visible
+            ? Padding(
+                key: ValueKey(focus),
+                padding: const EdgeInsets.only(top: AppSpacing.lg),
+                child: _FocusContent(focus: focus),
+              )
+            : const SizedBox(width: double.infinity),
+      ),
+    );
+  }
+}
+
+class _FocusContent extends StatelessWidget {
+  const new({required this.focus});
+
+  final DailyFocus focus;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final focus = dailyFocusFor(week.value?.today?.mood);
-
     final (icon, title, body, actions) = switch (focus) {
       DailyFocus.start => (
         Icons.wb_twilight_outlined,
@@ -49,53 +89,41 @@ class DailyFocusCard extends ConsumerWidget {
       ),
     };
 
-    return AnimatedSwitcher(
-      duration: AppDurations.long,
-      switchInCurve: AppDurations.curve,
-      child: AppCard(
-        key: ValueKey(focus),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.focusTitle, style: theme.textTheme.labelMedium),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                GradientIconBadge(icon: icon),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: theme.textTheme.titleMedium),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(body, style: theme.textTheme.bodyMedium),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            SizedBox(
-              width: double.infinity,
-              child: _ActionButton(action: actions.first, primary: true),
-            ),
-            if (actions.length > 1) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  for (final (index, action) in actions.skip(1).indexed) ...[
-                    if (index > 0) const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: _ActionButton(action: action, primary: false),
-                    ),
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.focusTitle, style: theme.textTheme.labelMedium),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GradientIconBadge(icon: icon),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(body, style: theme.textTheme.bodyMedium),
                   ],
-                ],
+                ),
               ),
             ],
-          ],
-        ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          // Side by side when they fit, stacked otherwise (large text).
+          OverflowBar(
+            spacing: AppSpacing.sm,
+            overflowSpacing: AppSpacing.sm,
+            alignment: MainAxisAlignment.start,
+            children: [
+              for (final (index, action) in actions.indexed)
+                _ActionButton(action: action, primary: index == 0),
+            ],
+          ),
+        ],
       ),
     );
   }
