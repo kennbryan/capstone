@@ -51,25 +51,33 @@ void main() {
     expect(find.text('Aplikasi terkunci'), findsOneWidget);
   });
 
-  testWidgets('logout clears tokens, chat history, and consent', (
-    tester,
-  ) async {
-    final deps = await TestDeps.signedIn();
-    deps.secureStorage.values[SecureKeys.chatHistory('usr_test')] = '[]';
-    await _openProfile(tester, deps);
+  testWidgets(
+    'logout clears tokens, chat history, and consent, then shows login',
+    (tester) async {
+      final deps = await TestDeps.signedIn();
+      deps.secureStorage.values[SecureKeys.chatHistory('usr_test')] = '[]';
+      await _openProfile(tester, deps);
 
-    await tester.scrollUntilVisible(find.text('Keluar'), 200);
-    await tester.ensureVisible(find.text('Keluar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Keluar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Keluar'));
-    await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Keluar'), 200);
+      await tester.ensureVisible(find.text('Keluar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keluar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Keluar'));
+      await tester.pumpAndSettle();
 
-    expect(deps.secureStorage.values, isEmpty);
-    expect(find.byType(NavigationBar), findsNothing);
-    expect(find.text('Persetujuan data'), findsOneWidget);
-  });
+      expect(deps.secureStorage.values, isEmpty);
+      expect(deps.reminders.cancels, 1);
+      expect(find.byType(NavigationBar), findsNothing);
+      // Logout lands on login, not consent; consent is asked again after the
+      // next sign-in.
+      expect(
+        find.text('Gunakan akun yang sama dengan website asesmen MSU.'),
+        findsOneWidget,
+      );
+      expect(find.text('Persetujuan data'), findsNothing);
+    },
+  );
 
   testWidgets('withdrawing the optional scope adds a consent record', (
     tester,
@@ -91,6 +99,73 @@ void main() {
 
     final history = deps.secureStorage.values[SecureKeys.consentHistory]!;
     expect(RegExp('grantedAt').allMatches(history).length, 3);
+  });
+
+  testWidgets('the daily reminder can be turned on and off', (tester) async {
+    final deps = await TestDeps.signedIn();
+    await _openProfile(tester, deps);
+    final reminder = find.widgetWithText(
+      SwitchListTile,
+      'Pengingat check-in harian',
+    );
+    await tester.scrollUntilVisible(
+      reminder,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(reminder);
+    await tester.pumpAndSettle();
+    expect(deps.reminders.scheduled, const TimeOfDay(hour: 20, minute: 0));
+    expect(deps.prefs.reminderEnabled, isTrue);
+    expect(find.text('Setiap hari pukul 20.00'), findsOneWidget);
+
+    await tester.tap(reminder);
+    await tester.pumpAndSettle();
+    expect(deps.reminders.scheduled, isNull);
+    expect(deps.prefs.reminderEnabled, isFalse);
+  });
+
+  testWidgets('a denied notification permission keeps the reminder off', (
+    tester,
+  ) async {
+    final deps = await TestDeps.signedIn();
+    deps.reminders.permission = false;
+    await _openProfile(tester, deps);
+    final reminder = find.widgetWithText(
+      SwitchListTile,
+      'Pengingat check-in harian',
+    );
+    await tester.scrollUntilVisible(
+      reminder,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(reminder);
+    await tester.pumpAndSettle();
+    expect(deps.reminders.scheduled, isNull);
+    expect(deps.prefs.reminderEnabled, isFalse);
+    expect(find.textContaining('Izin notifikasi belum diberikan'), findsOne);
+  });
+
+  testWidgets('gentle haptics can be turned on from Profil', (tester) async {
+    final deps = await TestDeps.signedIn();
+    await _openProfile(tester, deps);
+    final haptics = find.widgetWithText(SwitchListTile, 'Getar lembut');
+    await tester.scrollUntilVisible(
+      haptics,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(deps.prefs.hapticsEnabled, isFalse);
+    await tester.tap(haptics);
+    await tester.pumpAndSettle();
+    expect(deps.prefs.hapticsEnabled, isTrue);
   });
 
   testWidgets('theme can be switched to dark', (tester) async {

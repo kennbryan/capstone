@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:msu_wellbeing/core/notifications/reminder_service.dart';
 import 'package:msu_wellbeing/core/security/app_lock_service.dart';
 import 'package:msu_wellbeing/core/storage/preferences_service.dart';
 import 'package:msu_wellbeing/core/storage/secure_storage_service.dart';
@@ -108,3 +109,65 @@ class AppLockController extends _$AppLockController {
 @riverpod
 Future<bool> appLockSupported(Ref ref) =>
     ref.watch(appLockServiceProvider).isSupported();
+
+@freezed
+abstract class ReminderSettings with _$ReminderSettings {
+  const factory({required bool enabled, required TimeOfDay time}) =
+      _ReminderSettings;
+}
+
+/// Outcome of changing the reminder.
+enum ReminderChange { changed, denied, failed }
+
+/// The daily check-in reminder: off by default, at 20.00 unless the user
+/// picks another time. Per user: it is cancelled and forgotten on logout.
+@Riverpod(keepAlive: true)
+class CheckInReminderController extends _$CheckInReminderController {
+  static const defaultTime = TimeOfDay(hour: 20, minute: 0);
+
+  @override
+  ReminderSettings build() {
+    ref.watch(currentUserIdProvider);
+    final prefs = ref.watch(preferencesProvider);
+    final minutes = prefs.reminderMinutes;
+    return ReminderSettings(
+      enabled: prefs.reminderEnabled,
+      time: minutes == null
+          ? defaultTime
+          : TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+    );
+  }
+
+  /// Turns the reminder on (asking for notification permission first) or
+  /// off.
+  Future<ReminderChange> setEnabled({
+    required bool enabled,
+    required ReminderText text,
+  }) async {
+    final service = ref.read(reminderServiceProvider);
+    if (enabled) {
+      if (!await service.requestPermission()) return ReminderChange.denied;
+      if (!await service.scheduleDaily(state.time, text)) {
+        return ReminderChange.failed;
+      }
+    } else {
+      await service.cancel();
+    }
+    await ref.read(preferencesProvider).setReminderEnabled(enabled: enabled);
+    state = state.copyWith(enabled: enabled);
+    return ReminderChange.changed;
+  }
+
+  /// Moves the reminder to [time], rescheduling it when it is on.
+  Future<ReminderChange> setTime(TimeOfDay time, ReminderText text) async {
+    if (state.enabled &&
+        !await ref.read(reminderServiceProvider).scheduleDaily(time, text)) {
+      return ReminderChange.failed;
+    }
+    await ref
+        .read(preferencesProvider)
+        .setReminderMinutes(time.hour * 60 + time.minute);
+    state = state.copyWith(time: time);
+    return ReminderChange.changed;
+  }
+}

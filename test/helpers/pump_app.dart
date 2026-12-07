@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:msu_wellbeing/app.dart';
+import 'package:msu_wellbeing/core/notifications/reminder_service.dart';
 import 'package:msu_wellbeing/core/security/app_lock_service.dart';
 import 'package:msu_wellbeing/core/storage/preferences_service.dart';
 import 'package:msu_wellbeing/core/storage/secure_storage_service.dart';
@@ -23,6 +24,7 @@ import 'package:msu_wellbeing/l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_app_lock_service.dart';
+import 'fake_reminder_service.dart';
 import 'fakes.dart';
 import 'in_memory_secure_storage.dart';
 
@@ -67,6 +69,7 @@ class TestDeps {
   final InMemorySecureStorage secureStorage;
   final MockSettings mockSettings;
   final FakeAppLockService appLock = FakeAppLockService();
+  final FakeReminderService reminders = FakeReminderService();
 
   /// Replaces the mock auth repository when set.
   AuthRepository? authRepository;
@@ -78,6 +81,7 @@ class TestDeps {
     preferencesProvider.overrideWithValue(prefs),
     secureStorageProvider.overrideWithValue(secureStorage),
     appLockServiceProvider.overrideWithValue(appLock),
+    reminderServiceProvider.overrideWithValue(reminders),
     // The backend, replaced by fakes (see fakes.dart).
     if (authRepository != null)
       authRepositoryProvider.overrideWithValue(authRepository!)

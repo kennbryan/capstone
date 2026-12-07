@@ -15,6 +15,8 @@ class PreferencesService {
   static const _haptics = 'learn.haptics';
   static const _gardenSessions = 'learn.garden_sessions';
   static const _remoteConfig = 'config.remote_cache';
+  static const _reminderEnabled = 'reminder.enabled';
+  static const _reminderMinutes = 'reminder.minutes';
 
   bool get onboardingSeen => _prefs.getBool(_onboardingSeen) ?? false;
 
@@ -36,6 +38,17 @@ class PreferencesService {
   Future<void> setGardenSessions(int value) =>
       _prefs.setInt(_gardenSessions, value);
 
+  bool get reminderEnabled => _prefs.getBool(_reminderEnabled) ?? false;
+
+  Future<void> setReminderEnabled({required bool enabled}) =>
+      _prefs.setBool(_reminderEnabled, enabled);
+
+  /// Reminder time as minutes after midnight, or null for the default.
+  int? get reminderMinutes => _prefs.getInt(_reminderMinutes);
+
+  Future<void> setReminderMinutes(int value) =>
+      _prefs.setInt(_reminderMinutes, value);
+
   /// Last remote config JSON, used as a fallback when offline.
   String? get remoteConfigCache => _prefs.getString(_remoteConfig);
 
@@ -47,6 +60,8 @@ class PreferencesService {
   Future<void> clearUserData() async {
     await _prefs.remove(_gardenSessions);
     await _prefs.remove(_haptics);
+    await _prefs.remove(_reminderEnabled);
+    await _prefs.remove(_reminderMinutes);
   }
 }
 

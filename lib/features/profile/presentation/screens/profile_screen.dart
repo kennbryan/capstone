@@ -4,15 +4,18 @@ import 'package:go_router/go_router.dart';
 import 'package:msu_wellbeing/core/router/app_routes.dart';
 import 'package:msu_wellbeing/core/theme/app_spacing.dart';
 import 'package:msu_wellbeing/core/widgets/app_card.dart';
+import 'package:msu_wellbeing/core/widgets/hero_card.dart';
 import 'package:msu_wellbeing/core/widgets/section_header.dart';
 import 'package:msu_wellbeing/core/widgets/tab_scaffold.dart';
 import 'package:msu_wellbeing/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:msu_wellbeing/features/learn/presentation/controllers/learn_controllers.dart';
 import 'package:msu_wellbeing/features/profile/presentation/controllers/settings_controllers.dart';
 import 'package:msu_wellbeing/features/profile/presentation/widgets/profile_widgets.dart';
 import 'package:msu_wellbeing/l10n/l10n.dart';
 
-/// Profil: name, privacy, consent history, app lock, theme, help, about,
-/// and logout.
+/// Profil: name, privacy (with the consent history inside), assistant
+/// memory, app lock, check-in reminder, haptics, theme, help, about, and
+/// logout.
 class ProfileScreen extends ConsumerWidget {
   const new({super.key});
 
@@ -67,6 +70,7 @@ class ProfileScreen extends ConsumerWidget {
     final lock = ref.watch(appLockControllerProvider).value;
     final supported = ref.watch(appLockSupportedProvider).value ?? true;
     final themeMode = ref.watch(themeModeControllerProvider);
+    final haptics = ref.watch(hapticsControllerProvider);
 
     Widget tile({
       required IconData icon,
@@ -74,7 +78,7 @@ class ProfileScreen extends ConsumerWidget {
       String? subtitle,
       VoidCallback? onTap,
     }) => ListTile(
-      leading: Icon(icon),
+      leading: TonalIconBadge(icon: icon),
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle),
       trailing: onTap == null ? null : const Icon(Icons.chevron_right),
@@ -105,18 +109,13 @@ class ProfileScreen extends ConsumerWidget {
                   onTap: () => context.push(AppRoutes.privacy),
                 ),
                 tile(
-                  icon: Icons.history,
-                  title: l10n.profileConsentHistory,
-                  onTap: () => context.push(AppRoutes.consentHistory),
-                ),
-                tile(
                   icon: Icons.psychology_alt_outlined,
                   title: l10n.memoryTitle,
                   subtitle: l10n.memorySubtitle,
                   onTap: () => context.push(AppRoutes.assistantMemory),
                 ),
                 SwitchListTile(
-                  secondary: const Icon(Icons.lock_outline),
+                  secondary: const TonalIconBadge(icon: Icons.lock_outline),
                   title: Text(l10n.profileAppLock),
                   subtitle: Text(
                     supported
@@ -133,6 +132,21 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.xl),
           SectionHeader(title: l10n.profileSectionApp),
+          const _ReminderCard(),
+          const SizedBox(height: AppSpacing.md),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: SwitchListTile(
+              secondary: const TonalIconBadge(icon: Icons.vibration),
+              title: Text(l10n.profileHaptics),
+              subtitle: Text(l10n.profileHapticsSubtitle),
+              value: haptics,
+              onChanged: (value) => ref
+                  .read(hapticsControllerProvider.notifier)
+                  .toggle(enabled: value),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             l10n.profileTheme,
             style: Theme.of(context).textTheme.labelMedium,
@@ -180,6 +194,90 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The daily check-in reminder: a switch, and once it is on, the time and a
+/// way to see the notification right away.
+class _ReminderCard extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final reminder = ref.watch(checkInReminderControllerProvider);
+    final controller = ref.read(checkInReminderControllerProvider.notifier);
+    final text = (
+      title: l10n.reminderTitle,
+      body: l10n.reminderBody,
+      channel: l10n.reminderChannel,
+    );
+    final time = MaterialLocalizations.of(context)
+        .formatTimeOfDay(reminder.time, alwaysUse24HourFormat: true);
+
+    void report(ReminderChange result) {
+      if (!context.mounted || result == ReminderChange.changed) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result == ReminderChange.denied
+                ? l10n.profileReminderDenied
+                : l10n.profileReminderFailed,
+          ),
+        ),
+      );
+    }
+
+    Future<void> pickTime() async {
+      final picked = await showTimePicker(
+        context: context,
+        initialTime: reminder.time,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+          child: child!,
+        ),
+      );
+      if (picked == null) return;
+      report(await controller.setTime(picked, text));
+    }
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: AnimatedSize(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : AppDurations.medium,
+        curve: AppDurations.curve,
+        alignment: Alignment.topCenter,
+        child: Column(
+          children: [
+            SwitchListTile(
+              secondary: const TonalIconBadge(
+                icon: Icons.notifications_active_outlined,
+              ),
+              title: Text(l10n.profileReminder),
+              subtitle: Text(
+                reminder.enabled
+                    ? l10n.profileReminderOn(time)
+                    : l10n.profileReminderOff,
+              ),
+              value: reminder.enabled,
+              onChanged: (value) async => report(
+                await controller.setEnabled(enabled: value, text: text),
+              ),
+            ),
+            if (reminder.enabled) ...[
+              ListTile(
+                leading: const TonalIconBadge(icon: Icons.schedule),
+                title: Text(l10n.profileReminderTime),
+                trailing: Text(time),
+                onTap: pickTime,
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

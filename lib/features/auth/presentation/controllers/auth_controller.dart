@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:msu_wellbeing/core/network/api_exception.dart';
 import 'package:msu_wellbeing/core/network/dio_client.dart';
 import 'package:msu_wellbeing/core/network/session_source.dart';
+import 'package:msu_wellbeing/core/notifications/reminder_service.dart';
 import 'package:msu_wellbeing/core/storage/preferences_service.dart';
 import 'package:msu_wellbeing/features/auth/data/auth_repository_impl.dart';
 import 'package:msu_wellbeing/features/auth/domain/entities/user.dart';
@@ -85,6 +86,8 @@ class AuthController extends _$AuthController {
 
   Future<void> _logout() async {
     await ref.read(authRepositoryProvider).logout();
+    // The next person on this device shouldn't get this user's reminder.
+    await ref.read(reminderServiceProvider).cancel();
     await ref.read(preferencesProvider).clearUserData();
     state = const AsyncData(null);
   }

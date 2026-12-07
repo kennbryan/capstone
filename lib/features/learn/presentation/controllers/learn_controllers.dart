@@ -24,7 +24,8 @@ Future<Article> articleDetail(Ref ref, String id) async {
   return result.unwrap();
 }
 
-/// Light haptics during breathing (default off).
+/// Light haptics on check-in and in the exercises (default off). Set from
+/// Profil and from the breathing settings.
 @Riverpod(keepAlive: true)
 class HapticsController extends _$HapticsController {
   @override
