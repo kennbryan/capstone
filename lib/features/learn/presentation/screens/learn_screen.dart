@@ -44,29 +44,46 @@ class _LearnScreenState extends ConsumerState<LearnScreen> {
           const ExerciseCarousel(),
           const SizedBox(height: AppSpacing.xl),
           SectionHeader(title: l10n.learnMaterialsTitle),
+          Text(
+            l10n.learnMaterialsCaption,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.md),
           TopicChips(
             selected: _topic,
             onChanged: (topic) => setState(() => _topic = topic),
           ),
-          const SizedBox(height: AppSpacing.md),
-          switch (articles) {
-            AsyncData(:final value) when value.isEmpty => EmptyView(
-              title: l10n.learnArticlesEmpty,
+          const SizedBox(height: AppSpacing.lg),
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : AppDurations.medium,
+            child: KeyedSubtree(
+              key: ValueKey(_topic),
+              child: switch (articles) {
+                AsyncData(:final value) when value.isEmpty => EmptyView(
+                  title: l10n.learnArticlesEmpty,
+                ),
+                AsyncData(:final value) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FeaturedArticleCard(article: value.first),
+                    const SizedBox(height: AppSpacing.md),
+                    for (final article in value.skip(1)) ...[
+                      ArticleCard(article: article),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                  ],
+                ),
+                AsyncError(:final error) => ErrorView(
+                  error: error,
+                  onRetry: () =>
+                      ref.invalidate(articlesProvider(topic: _topic)),
+                ),
+                _ => const LoadingView(compact: true),
+              },
             ),
-            AsyncData(:final value) => Column(
-              children: [
-                for (final article in value) ...[
-                  ArticleCard(article: article),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-              ],
-            ),
-            AsyncError(:final error) => ErrorView(
-              error: error,
-              onRetry: () => ref.invalidate(articlesProvider(topic: _topic)),
-            ),
-            _ => const LoadingView(compact: true),
-          },
+          ),
         ],
       ),
     );

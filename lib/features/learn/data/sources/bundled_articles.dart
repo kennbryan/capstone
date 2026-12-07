@@ -20,6 +20,9 @@ const List<ArticleDto> bundledArticles = [
     title: 'Mengelola stres akademik',
     topic: 'kuliah',
     readingMinutes: 4,
+    sourceRef:
+        'NHS Every Mind Matters, "Dealing with stress"; NHS, "Tips to reduce '
+        'stress".',
     body: '''
 Tugas yang menumpuk, ujian, dan tenggat yang berdekatan adalah sumber stres yang dialami banyak mahasiswa. Sedikit tekanan bisa membuat kita lebih fokus. Namun, jika berlangsung terus-menerus, stres dapat mengganggu tidur, nafsu makan, dan konsentrasi.
 
@@ -46,6 +49,9 @@ $_help''',
     title: 'Rutinitas tidur yang menenangkan',
     topic: 'tidur',
     readingMinutes: 4,
+    sourceRef:
+        'CDC, panduan tidur untuk orang dewasa (cdc.gov/sleep); NHS Every Mind '
+        'Matters, "How to fall asleep faster and sleep better".',
     body: '''
 Tidur membantu tubuh pulih, menjaga suasana hati, dan memperkuat ingatan atas hal yang baru dipelajari. Kebanyakan orang dewasa membutuhkan sekitar 7–9 jam tidur setiap malam.
 
@@ -69,6 +75,9 @@ $_help''',
     title: 'Mengenali rasa cemas',
     topic: 'kecemasan',
     readingMinutes: 4,
+    sourceRef:
+        'WHO (2020), Doing What Matters in Times of Stress; NHS Every Mind '
+        'Matters, "Tackling your worries".',
     body: '''
 Cemas adalah respons alami tubuh saat menghadapi hal yang tidak pasti atau terasa mengancam, misalnya sebelum presentasi atau saat menunggu hasil ujian. Rasa cemas yang wajar justru membantu kita bersiap.
 
@@ -92,6 +101,7 @@ $_help''',
     title: 'Menjaga hubungan yang sehat',
     topic: 'hubungan',
     readingMinutes: 4,
+    sourceRef: 'loveisrespect.org, "Healthy Relationships".',
     body: '''
 Hubungan dengan keluarga, teman, pasangan, maupun rekan organisasi sangat memengaruhi kesejahteraan kita. Hubungan yang sehat membuat kita merasa aman, dihargai, dan bebas menjadi diri sendiri.
 
@@ -119,6 +129,10 @@ $_help''',
     title: 'Jeda sejenak saat penat',
     topic: 'stres',
     readingMinutes: 3,
+    sourceRef:
+        'American Academy of Ophthalmology, kiat mengurangi mata lelah karena '
+        'layar (aturan 20-20-20); NHS Every Mind Matters, "Dealing with '
+        'stress".',
     body: '''
 Bekerja atau belajar berjam-jam tanpa henti membuat pikiran lelah dan fokus menurun. Jeda singkat bukan tanda malas. Jeda membantu kita kembali dengan kepala yang lebih jernih.
 
@@ -138,6 +152,9 @@ Pasang pengingat jeda setiap 60–90 menit. Saat jeda, hindari langsung membuka 
     title: 'Mengatur waktu belajar tanpa memaksa diri',
     topic: 'kuliah',
     readingMinutes: 4,
+    sourceRef:
+        'NHS, "Tips to reduce stress"; NHS inform, "6 easy time-management '
+        'tips".',
     body: '''
 Mengatur waktu bukan berarti mengisi setiap jam dengan belajar. Tujuannya adalah membagi energi dengan bijak agar tugas selesai tanpa mengorbankan istirahat.
 
@@ -166,6 +183,7 @@ Tandai tugas yang selesai dan beri jeda atau hadiah kecil untuk dirimu. Kemajuan
     title: 'Saat panik datang tiba-tiba',
     topic: 'kecemasan',
     readingMinutes: 3,
+    sourceRef: 'NHS, "Panic disorder"; Mind, "Panic attacks".',
     body: '''
 Serangan panik adalah lonjakan rasa takut yang datang tiba-tiba dan disertai sensasi tubuh yang kuat, misalnya jantung berdebar kencang, sesak, gemetar, pusing, atau merasa akan kehilangan kendali. Biasanya rasa ini mencapai puncak dalam beberapa menit, lalu perlahan mereda. Rasanya sangat menakutkan, tetapi sensasi panik itu sendiri tidak membahayakan.
 
@@ -189,6 +207,9 @@ $_help''',
     title: 'Saat pikiran sulit diam sebelum tidur',
     topic: 'tidur',
     readingMinutes: 3,
+    sourceRef:
+        'NHS Every Mind Matters, "How to fall asleep faster and sleep better" '
+        'dan "Tackling your worries".',
     body: '''
 Begitu lampu dimatikan, pikiran justru sibuk memutar ulang kejadian hari ini atau mencemaskan esok. Ini pengalaman yang sangat umum.
 
@@ -212,6 +233,9 @@ $_help''',
     title: 'Saat merasa kesepian',
     topic: 'hubungan',
     readingMinutes: 3,
+    sourceRef:
+        'NHS, "Feeling lonely"; NHS Every Mind Matters, "Dealing with '
+        'loneliness".',
     body: '''
 Rasa kesepian bisa muncul walaupun kita dikelilingi banyak orang, terutama saat merantau, memasuki lingkungan baru, atau melewati masa sulit. Kesepian bukan kegagalan. Ia sinyal bahwa kita butuh terhubung.
 
@@ -233,6 +257,9 @@ $_help''',
     title: 'Mengenali stres yang menumpuk',
     topic: 'stres',
     readingMinutes: 4,
+    sourceRef:
+        'WHO, "Stress" (tanya jawab di who.int); WHO (2020), Doing What '
+        'Matters in Times of Stress.',
     body: '''
 Stres adalah reaksi wajar terhadap tuntutan hidup. Masalah muncul ketika stres datang terus-menerus tanpa sempat dipulihkan, sehingga perlahan menumpuk.
 
