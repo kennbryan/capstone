@@ -199,7 +199,7 @@ async def send_message(request: Request, body: MobileMessageIn, background: Back
             raise HTTPException(401, "sesi tidak valid atau akun tidak diizinkan",
                                 headers={"WWW-Authenticate": "Bearer"})
         except AssessmentUnavailable:
-            raise HTTPException(503, "konteks asesmen sedang tidak tersedia", headers={"Retry-After": "5"})
+            log.warning("konteks asesmen tidak tersedia; balasan dibuat tanpa konteks")
 
     req = ChatRequest(user_id=caller.user_id, message=body.text, session_id=body.conversation_id,
                       display_name=body.display_name, assessment_context=assessment_ctx)
