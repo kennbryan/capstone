@@ -12,8 +12,10 @@ from .schemas import AuthUser, MeResponse, WebsiteProfile
 MESSAGES = {
     "UNAUTHORIZED": "Sesi tidak valid. Silakan masuk kembali.",
     "FORBIDDEN": "Profil akun tidak tersedia atau tidak memiliki akses.",
+    "NOT_FOUND": "Data yang diminta tidak ditemukan.",
     "SERVICE_UNAVAILABLE": "Profil belum dapat dimuat. Silakan coba lagi.",
     "CHECKINS_UNAVAILABLE": "Check-in belum dapat diproses. Silakan coba lagi.",
+    "CONSENTS_UNAVAILABLE": "Persetujuan belum dapat diproses. Silakan coba lagi.",
     "CHATBOT_UNAVAILABLE": "Asisten belum dapat dihubungi. Silakan coba lagi.",
     "VALIDATION_ERROR": "Data permintaan tidak valid. Periksa tanggal, mood, dan catatan.",
     "PAYLOAD_TOO_LARGE": "Ukuran permintaan terlalu besar.",

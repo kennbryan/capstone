@@ -8,6 +8,7 @@ abstract final class AppRoutes {
   static const crisis = '/crisis';
 
   static const home = '/home';
+  static const checkInHistory = '/home/checkins';
   static const reports = '/home/reports';
   static String report(String id) => '/home/reports/$id';
 

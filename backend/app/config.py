@@ -1,5 +1,6 @@
 """Load configuration without exposing connection details in errors."""
 
+import json
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
@@ -7,7 +8,48 @@ from urllib.parse import urlsplit
 from pydantic import SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .schemas import CrisisContactResponse
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+MAX_CRISIS_CONTACTS = 10
+
+
+def _parse_crisis_contacts(raw: str) -> list[CrisisContactResponse]:
+    trimmed = raw.strip()
+    if not trimmed:
+        return []
+    try:
+        parsed = json.loads(trimmed)
+    except ValueError:
+        raise ValueError("CRISIS_CONTACTS_JSON must be a valid JSON array") from None
+    if not isinstance(parsed, list) or len(parsed) > MAX_CRISIS_CONTACTS:
+        raise ValueError("CRISIS_CONTACTS_JSON must be an array of at most 10 contacts")
+    contacts: list[CrisisContactResponse] = []
+    for item in parsed:
+        if not isinstance(item, dict):
+            raise ValueError("Each crisis contact must be an object")
+        label = item.get("label")
+        phone = item.get("phone")
+        description = item.get("description")
+        if not isinstance(label, str) or not 1 <= len(label.strip()) <= 100:
+            raise ValueError("Crisis contact label must be 1-100 characters")
+        if not isinstance(phone, str) or not re.fullmatch(r"[0-9+\-\s]{3,24}", phone.strip()):
+            raise ValueError("Crisis contact phone must contain 3-24 valid dial characters")
+        if description is not None:
+            if not isinstance(description, str) or len(description.strip()) > 200:
+                raise ValueError("Crisis contact description must be at most 200 characters")
+            description = description.strip() or None
+        for text in (label, phone, description or ""):
+            if any(ord(c) < 32 for c in text):
+                raise ValueError("Control characters are not allowed in crisis contacts")
+        contacts.append(
+            CrisisContactResponse(
+                label=label.strip(),
+                phone=phone.strip(),
+                description=description,
+            )
+        )
+    return contacts
 
 
 class Settings(BaseSettings):
@@ -24,8 +66,19 @@ class Settings(BaseSettings):
     chatbot_service_key: SecretStr | None = None
     assessment_website_url: str = ""
     psychologist_whatsapp_number: str | None = None
+    crisis_contacts_json: str = ""
     consent_version: int = 1
     local_web_cors: bool = False
+
+    @field_validator("crisis_contacts_json")
+    @classmethod
+    def validate_crisis_contacts_json(cls, value: str) -> str:
+        _parse_crisis_contacts(value)
+        return value.strip()
+
+    @property
+    def parsed_crisis_contacts(self) -> list[CrisisContactResponse]:
+        return _parse_crisis_contacts(self.crisis_contacts_json)
 
     @field_validator("chatbot_base_url")
     @classmethod

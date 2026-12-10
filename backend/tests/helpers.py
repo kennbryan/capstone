@@ -24,6 +24,12 @@ class LocalClient:
     def post(self, *args, **kwargs):
         return self._runner.run(self._client.post(*args, **kwargs))
 
+    def put(self, *args, **kwargs):
+        return self._runner.run(self._client.put(*args, **kwargs))
+
+    def delete(self, *args, **kwargs):
+        return self._runner.run(self._client.delete(*args, **kwargs))
+
 
 @contextmanager
 def local_client(application):

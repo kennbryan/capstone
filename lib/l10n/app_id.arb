@@ -469,6 +469,29 @@
   "lockUnlock": "Buka kunci",
   "lockReason": "Buka kunci MSU Well-being",
 
+  "loginForgotPassword": "Lupa kata sandi?",
+  "loginForgotTitle": "Atur ulang kata sandi",
+  "loginForgotBody": "Masukkan email akun website asesmenmu. Kami akan mengirimkan tautan untuk mengatur ulang kata sandi.",
+  "loginForgotSend": "Kirim tautan",
+  "loginForgotSent": "Tautan atur ulang kata sandi sudah dikirim ke emailmu. Periksa kotak masuk atau folder spam.",
+  "loginResendConfirmation": "Kirim ulang email verifikasi",
+  "loginResendSent": "Email verifikasi sudah dikirim ulang. Periksa kotak masuk atau folder spam.",
+
+  "homeMoodHistoryAction": "Lihat riwayat",
+  "checkInHistoryTitle": "Riwayat suasana hati",
+  "checkInHistoryRange30": "30 hari",
+  "checkInHistoryRange90": "90 hari",
+  "checkInHistorySummary": "{count} hari tercatat",
+  "@checkInHistorySummary": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "checkInHistoryMostCommon": "Paling sering: {mood}",
+  "@checkInHistoryMostCommon": {
+    "placeholders": { "mood": { "type": "String" } }
+  },
+  "checkInHistoryEmptyTitle": "Belum ada catatan di rentang ini",
+  "checkInHistoryEmptyBody": "Mulai dari check-in singkat di Beranda untuk melihat perjalanan suasana hatimu.",
+
   "scenarioData": "Data",
   "scenarioEmpty": "Kosong",
   "scenarioError": "Galat",

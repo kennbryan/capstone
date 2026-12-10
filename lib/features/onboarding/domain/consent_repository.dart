@@ -3,7 +3,9 @@ import 'package:msu_wellbeing/features/onboarding/domain/entities/consent_record
 
 /// Stores consent decisions (oldest first).
 abstract interface class ConsentRepository {
-  Future<Result<List<ConsentRecord>>> loadHistory();
+  /// When [syncRemote] is true (after sign-in), pending local records are
+  /// uploaded and merged with server history.
+  Future<Result<List<ConsentRecord>>> loadHistory({bool syncRemote = false});
 
   /// Appends [record] to the history.
   Future<Result<ConsentRecord>> record(ConsentRecord record);

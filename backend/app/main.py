@@ -13,9 +13,13 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .auth import ApiError, MESSAGES, ProfileService, unauthorized
-from .chat_gateway import CHAT_TIMEOUT_SECONDS, ChatGateway, ChatMessageInput, ChatMessageResponse
+from .chat_gateway import (
+    CHAT_TIMEOUT_SECONDS, ChatGateway, ChatHistoryMessageResponse, ChatMessageInput,
+    ChatMessageResponse, MemoryItemResponse, SummaryDraftResponse,
+)
 from .config import BACKEND_DIR, Settings, load_settings
 from .checkins import CheckInInput, CheckInRange, CheckInResponse, CheckInService
+from .consents import ConsentInput, ConsentResponse, ConsentService
 from .request_limits import JsonBodyLimit
 from .schemas import ErrorResponse, MeResponse, RemoteConfigResponse
 
@@ -43,6 +47,10 @@ def profile_service(request: Request) -> ProfileService:
 
 def checkin_service(request: Request) -> CheckInService:
     return request.app.state.checkin_service
+
+
+def consent_service(request: Request) -> ConsentService:
+    return request.app.state.consent_service
 
 
 def chat_gateway(request: Request) -> ChatGateway:
@@ -93,23 +101,27 @@ def create_app(
             application.state.checkin_service = CheckInService(
                 configured, client, application.state.profile_service,
             )
+            application.state.consent_service = ConsentService(
+                configured, client, application.state.profile_service,
+            )
             application.state.chat_gateway = ChatGateway(
                 configured, chatbot_client, application.state.profile_service,
             )
             application.state.remote_config = RemoteConfigResponse(
                 assessmentWebsiteUrl=configured.assessment_website_url,
                 whatsappNumber=configured.psychologist_whatsapp_number,
+                crisisContacts=configured.parsed_crisis_contacts,
                 consentVersion=configured.consent_version,
             )
             yield
 
-    application = FastAPI(title="MSU Well-being Backend", version="0.2.0", lifespan=lifespan)
+    application = FastAPI(title="MSU Well-being Backend", version="0.3.0", lifespan=lifespan)
     application.add_middleware(JsonBodyLimit)
     if _local_web_cors_enabled(settings):
         application.add_middleware(
             CORSMiddleware,
             allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
-            allow_methods=["GET", "POST"],
+            allow_methods=["GET", "POST", "PUT", "DELETE"],
             allow_headers=["Authorization", "Content-Type"],
             allow_credentials=False,
             expose_headers=["WWW-Authenticate", "Retry-After"],
@@ -142,6 +154,16 @@ def create_app(
             content={"error": "VALIDATION_ERROR", "message": MESSAGES["VALIDATION_ERROR"]},
             headers=PRIVATE_HEADERS,
         )
+
+    @application.get(
+        "/health",
+        responses={422: {"model": ErrorResponse}},
+        summary="Pemeriksaan kesiapan layanan backend",
+    )
+    async def health(request: Request) -> dict[str, str]:
+        if request.query_params:
+            raise ApiError(422, "VALIDATION_ERROR")
+        return {"status": "ok"}
 
     @application.get(
         "/config",
@@ -201,6 +223,41 @@ def create_app(
             raise ApiError(422, "VALIDATION_ERROR")
         return await service.save(token, body)
 
+    consent_errors = {code: {"model": ErrorResponse} for code in (401, 403, 422, 503)}
+
+    @application.get(
+        "/consents",
+        response_model=list[ConsentResponse],
+        responses=consent_errors,
+        summary="Riwayat persetujuan pengguna sendiri",
+    )
+    async def list_consents(
+        request: Request,
+        token: Annotated[str, Depends(access_token)],
+        service: Annotated[ConsentService, Depends(consent_service)],
+    ) -> list[ConsentResponse]:
+        if request.query_params:
+            raise ApiError(422, "VALIDATION_ERROR")
+        return await service.list(token)
+
+    @application.put(
+        "/consents",
+        response_model=ConsentResponse,
+        responses={**consent_errors, **{code: {"model": ErrorResponse} for code in (408, 413, 415)}},
+        summary="Simpan catatan persetujuan pengguna sendiri",
+    )
+    async def record_consent(
+        request: Request,
+        body: ConsentInput,
+        token: Annotated[str, Depends(access_token)],
+        service: Annotated[ConsentService, Depends(consent_service)],
+    ) -> ConsentResponse:
+        if request.query_params:
+            raise ApiError(422, "VALIDATION_ERROR")
+        return await service.record(token, body)
+
+    chatbot_errors = {code: {"model": ErrorResponse} for code in (401, 403, 404, 422, 503)}
+
     @application.post(
         "/chatbot/messages",
         response_model=ChatMessageResponse,
@@ -216,6 +273,99 @@ def create_app(
         if request.query_params:
             raise ApiError(422, "VALIDATION_ERROR")
         return await service.send(token, body)
+
+    @application.get(
+        "/chatbot/conversations/latest",
+        response_model=list[ChatHistoryMessageResponse],
+        responses=chatbot_errors,
+        summary="Riwayat percakapan terbaru melalui gateway chatbot",
+    )
+    async def latest_chatbot_conversation(
+        request: Request,
+        token: Annotated[str, Depends(access_token)],
+        service: Annotated[ChatGateway, Depends(chat_gateway)],
+    ) -> list[ChatHistoryMessageResponse]:
+        if request.query_params:
+            raise ApiError(422, "VALIDATION_ERROR")
+        return await service.latest_conversation(token)
+
+    @application.delete(
+        "/chatbot/conversations/{conversation_id}",
+        status_code=204,
+        responses=chatbot_errors,
+        summary="Hapus percakapan melalui gateway chatbot",
+    )
+    async def delete_chatbot_conversation(
+        request: Request,
+        conversation_id: str,
+        token: Annotated[str, Depends(access_token)],
+        service: Annotated[ChatGateway, Depends(chat_gateway)],
+    ) -> None:
+        if request.query_params:
+            raise ApiError(422, "VALIDATION_ERROR")
+        await service.delete_conversation(token, conversation_id)
+
+    @application.post(
+        "/chatbot/conversations/{conversation_id}/summary-draft",
+        response_model=SummaryDraftResponse,
+        responses=chatbot_errors,
+        summary="Buat draf ringkasan untuk psikolog melalui gateway chatbot",
+    )
+    async def chatbot_summary_draft(
+        request: Request,
+        conversation_id: str,
+        token: Annotated[str, Depends(access_token)],
+        service: Annotated[ChatGateway, Depends(chat_gateway)],
+    ) -> SummaryDraftResponse:
+        if request.query_params:
+            raise ApiError(422, "VALIDATION_ERROR")
+        return await service.summary_draft(token, conversation_id)
+
+    @application.get(
+        "/chatbot/memory",
+        response_model=list[MemoryItemResponse],
+        responses=chatbot_errors,
+        summary="Daftar memori Asisten AI melalui gateway chatbot",
+    )
+    async def list_chatbot_memory(
+        request: Request,
+        token: Annotated[str, Depends(access_token)],
+        service: Annotated[ChatGateway, Depends(chat_gateway)],
+    ) -> list[MemoryItemResponse]:
+        if request.query_params:
+            raise ApiError(422, "VALIDATION_ERROR")
+        return await service.list_memory(token)
+
+    @application.delete(
+        "/chatbot/memory/{memory_id}",
+        status_code=204,
+        responses=chatbot_errors,
+        summary="Hapus satu item memori Asisten AI melalui gateway chatbot",
+    )
+    async def delete_chatbot_memory(
+        request: Request,
+        memory_id: str,
+        token: Annotated[str, Depends(access_token)],
+        service: Annotated[ChatGateway, Depends(chat_gateway)],
+    ) -> None:
+        if request.query_params:
+            raise ApiError(422, "VALIDATION_ERROR")
+        await service.delete_memory(token, memory_id)
+
+    @application.delete(
+        "/chatbot/memory",
+        status_code=204,
+        responses=chatbot_errors,
+        summary="Hapus semua memori Asisten AI melalui gateway chatbot",
+    )
+    async def clear_chatbot_memory(
+        request: Request,
+        token: Annotated[str, Depends(access_token)],
+        service: Annotated[ChatGateway, Depends(chat_gateway)],
+    ) -> None:
+        if request.query_params:
+            raise ApiError(422, "VALIDATION_ERROR")
+        await service.clear_memory(token)
 
     return application
 

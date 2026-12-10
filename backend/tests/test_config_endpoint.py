@@ -10,6 +10,15 @@ from app.main import create_app
 from tests.helpers import TOKEN_A, USER_A, local_client, settings
 
 
+def test_health_endpoint_returns_ok_without_auth():
+    with local_client(create_app(settings())) as client:
+        res = client.get("/health")
+        assert res.status_code == 200
+        assert res.json() == {"status": "ok"}
+        assert "private, no-store" in res.headers["cache-control"]
+        assert client.get("/health?extra=1").status_code == 422
+
+
 def test_public_config_endpoint_returns_flutter_shape_without_auth():
     app = create_app(
         settings(

@@ -14,6 +14,9 @@ abstract interface class ChatSource {
     bool? allowReportContext,
   });
 
+  /// Latest conversation messages on the server (empty when none exist).
+  Future<List<ChatMessageDto>> latestConversation();
+
   Future<void> deleteConversation(String conversationId);
 
   Future<SummaryDraftDto> summaryDraft(String conversationId);
@@ -134,6 +137,17 @@ class ChatRemoteSource implements ChatSource {
       },
     );
     return ChatMessageDto.fromJson(response.data!);
+  }
+
+  @override
+  Future<List<ChatMessageDto>> latestConversation() async {
+    final response = await _dio.get<List<Object?>>(
+      '/chatbot/conversations/latest',
+    );
+    return [
+      for (final item in response.data!)
+        ChatMessageDto.fromJson(item! as Map<String, Object?>),
+    ];
   }
 
   @override

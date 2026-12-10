@@ -34,6 +34,12 @@ abstract interface class SessionSource {
   /// Ends the session on this device. Never throws.
   Future<void> signOut();
 
+  /// Requests a password reset email from Supabase Auth.
+  Future<void> resetPassword(String email);
+
+  /// Re-sends the signup confirmation email from Supabase Auth.
+  Future<void> resendConfirmationEmail(String email);
+
   /// Fires when the session ends outside the app's own logout, e.g. the
   /// refresh token was revoked during a background refresh.
   Stream<void> get sessionEnded;
@@ -87,6 +93,24 @@ class SupabaseSessionSource implements SessionSource {
       await _auth.signOut();
     } on Object {
       // Offline: the local session is removed anyway.
+    }
+  }
+
+  @override
+  Future<void> resetPassword(String email) async {
+    try {
+      await _auth.resetPasswordForEmail(email.trim());
+    } on Object catch (error) {
+      throw _toApiException(error);
+    }
+  }
+
+  @override
+  Future<void> resendConfirmationEmail(String email) async {
+    try {
+      await _auth.resend(type: OtpType.signup, email: email.trim());
+    } on Object catch (error) {
+      throw _toApiException(error);
     }
   }
 
@@ -144,6 +168,14 @@ class NoSessionSource implements SessionSource {
 
   @override
   Future<void> signOut() async {}
+
+  @override
+  Future<void> resetPassword(String email) =>
+      Future.error(const ApiException(ApiExceptionKind.server));
+
+  @override
+  Future<void> resendConfirmationEmail(String email) =>
+      Future.error(const ApiException(ApiExceptionKind.server));
 
   @override
   Stream<void> get sessionEnded => const Stream.empty();

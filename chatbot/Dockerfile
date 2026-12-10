@@ -9,6 +9,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 COPY data ./data
+COPY certs ./certs
 
 # Cache indeks KB ditulis ke runtime/; jalankan sebagai pengguna biasa.
 RUN useradd --create-home --uid 10001 chatbot && mkdir runtime && chown -R chatbot runtime

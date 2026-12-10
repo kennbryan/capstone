@@ -13,4 +13,10 @@ abstract interface class AuthRepository {
 
   /// Clears tokens and every value in secure storage.
   Future<void> logout();
+
+  /// Sends a password reset email for a website account.
+  Future<Result<void>> resetPassword(String email);
+
+  /// Re-sends the confirmation email for an unconfirmed website account.
+  Future<Result<void>> resendConfirmationEmail(String email);
 }

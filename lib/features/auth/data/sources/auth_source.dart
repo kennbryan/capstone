@@ -17,6 +17,12 @@ abstract interface class AuthSource {
 
   /// Ends the session. Never throws.
   Future<void> logout();
+
+  /// Sends a password reset email via Supabase Auth.
+  Future<void> resetPassword(String email);
+
+  /// Re-sends the signup confirmation email via Supabase Auth.
+  Future<void> resendConfirmationEmail(String email);
 }
 
 /// Sign-in with the MSU assessment website account.
@@ -63,4 +69,11 @@ class AuthRemoteSource implements AuthSource {
 
   @override
   Future<void> logout() => _session.signOut();
+
+  @override
+  Future<void> resetPassword(String email) => _session.resetPassword(email);
+
+  @override
+  Future<void> resendConfirmationEmail(String email) =>
+      _session.resendConfirmationEmail(email);
 }

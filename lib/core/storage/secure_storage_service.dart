@@ -12,6 +12,7 @@ abstract final class SecureKeys {
   static const authSession = 'auth.supabase_session';
   static const user = 'auth.user';
   static const consentHistory = 'consent.history';
+  static const pendingConsents = 'consent.pending';
   static const appLockEnabled = 'security.app_lock';
 
   /// Chat history is stored per user: `chat.history.<userId>`.
