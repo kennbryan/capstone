@@ -16,8 +16,16 @@ from .rag.retriever import Retriever
 from .resources import load_resources
 from .schemas import ChatRequest, ChatResponse, MemoryOut, MessageOut, SessionOut, SummaryDraftResponse
 from .supabase_auth import SupabaseVerifier
+from .wellbeing_context import config_problem
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger(__name__)
+
+
+def assessment_context_status(settings) -> str:
+    if not settings.wellbeing_chatbot_context_enabled:
+        return "disabled"
+    return "misconfigured" if config_problem(settings) else "ready"
 
 
 @asynccontextmanager
