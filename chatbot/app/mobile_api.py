@@ -10,9 +10,14 @@ Identitas pengguna diambil dari header, bukan dari body:
 - `Authorization: Bearer demo-session-<userId>` untuk akun demo aplikasi
   (aktif jika MOBILE_DEMO_TOKENS=true);
 - `X-Service-Key` + `X-User-Id` jika permintaan diteruskan backend utama
-  yang sudah memverifikasi token pengguna.
+  yang sudah memverifikasi token pengguna. Jalur ini tidak membawa token pengguna,
+  jadi konteks asesmen website tidak dibaca.
+
+Konteks asesmen hanya personalisasi: bila gateway website tidak tersedia, balasan
+tetap dibuat tanpa konteks.
 """
 
+import logging
 from datetime import datetime, timezone
 from typing import NamedTuple
 
@@ -28,6 +33,8 @@ from .pipeline import ChatPipeline, SessionNotFound
 from .schemas import ChatRequest
 from .supabase_auth import AuthRejected, AuthUnavailable
 from .wellbeing_context import AssessmentUnavailable, AuthenticationRequired, read_assessment_context
+
+log = logging.getLogger(__name__)
 
 DEMO_TOKEN_PREFIX = "demo-session-"
 
@@ -196,7 +203,7 @@ async def send_message(request: Request, body: MobileMessageIn, background: Back
             raise HTTPException(401, "sesi tidak valid atau akun tidak diizinkan",
                                 headers={"WWW-Authenticate": "Bearer"})
         except AssessmentUnavailable:
-            raise HTTPException(503, "konteks asesmen sedang tidak tersedia", headers={"Retry-After": "5"})
+            log.warning("konteks asesmen tidak tersedia; balasan dibuat tanpa konteks")
 
     req = ChatRequest(user_id=caller.user_id, message=body.text, session_id=body.conversation_id,
                       display_name=body.display_name, assessment_context=assessment_ctx)

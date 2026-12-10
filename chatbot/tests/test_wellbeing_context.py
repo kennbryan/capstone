@@ -319,3 +319,85 @@ def test_mobile_chat_injects_consented_report_without_persisting_scores_and_resp
         app.state.verifier = None
         app.state.http_client = None
         get_settings.cache_clear()
+
+
+def _ready_cfg(settings, **overrides):
+    values = {
+        "supabase_url": "https://syntheticprojectref0.supabase.co",
+        "supabase_publishable_key": PUB_KEY,
+        "wellbeing_chatbot_context_enabled": True,
+        "wellbeing_chatbot_database_url": "postgresql://chatbot_app:secret-pw@pooler:5432/postgres",
+        "wellbeing_chatbot_db_ca_file": "certs/supabase-prod-ca-2021.crt",
+        "wellbeing_chatbot_signer_key_hex": SIGNER_HEX,
+    }
+    values.update(overrides)
+    return settings.model_copy(update=values)
+
+
+def test_config_problem_reports_missing_parts_without_secrets(settings):
+    from app.main import assessment_context_status
+    from app.wellbeing_context import config_problem
+
+    assert config_problem(_ready_cfg(settings)) is None
+    assert assessment_context_status(_ready_cfg(settings)) == "ready"
+    assert assessment_context_status(_ready_cfg(settings, wellbeing_chatbot_context_enabled=False)) == "disabled"
+
+    broken = [
+        _ready_cfg(settings, supabase_url="http://localhost:54321"),
+        _ready_cfg(settings, wellbeing_chatbot_signer_key_hex="abc"),
+        _ready_cfg(settings, wellbeing_chatbot_database_url=""),
+        _ready_cfg(settings, wellbeing_chatbot_db_ca_file="certs/tidak-ada.crt"),
+    ]
+    for cfg in broken:
+        problem = config_problem(cfg)
+        assert problem
+        assert "secret-pw" not in problem and SIGNER_HEX not in problem
+        assert assessment_context_status(cfg) == "misconfigured"
+
+
+async def test_sqlalchemy_style_dsn_is_accepted(settings):
+    cfg = _ready_cfg(
+        settings, wellbeing_chatbot_database_url="postgresql+psycopg://chatbot_app:pw@pooler:5432/postgres"
+    )
+    seen = []
+
+    def connect_fn(dsn, **kwargs):
+        seen.append(dsn)
+        return _FakeConn()
+
+    async with httpx.AsyncClient(transport=_auth_transport()) as http_client:
+        ctx = await read_assessment_context("valid-jwt", settings=cfg, http_client=http_client, connect_fn=connect_fn)
+    assert ctx is not None
+    assert seen == ["postgresql://chatbot_app:pw@pooler:5432/postgres"]
+
+
+def test_mobile_chat_continues_without_context_when_gateway_unavailable(pipeline, fake_llm, monkeypatch):
+    from app.main import app
+
+    cfg = _ready_cfg(pipeline.settings, mobile_demo_tokens=False)
+    monkeypatch.setattr("app.mobile_api.get_settings", lambda: cfg)
+
+    async def failing_reader(token, **kwargs):
+        raise AssessmentUnavailable("ASSESSMENT_CONTEXT_UNAVAILABLE")
+
+    monkeypatch.setattr("app.mobile_api.read_assessment_context", failing_reader)
+    http_client = httpx.AsyncClient(transport=_auth_transport())
+    app.state.pipeline = pipeline
+    app.state.http_client = http_client
+    app.state.verifier = SupabaseVerifier(cfg.supabase_url, cfg.supabase_publishable_key, http_client)
+    try:
+        with TestClient(app) as client:
+            res = client.post(
+                "/chatbot/messages",
+                headers={"Authorization": "Bearer real-user-jwt"},
+                json={"text": "Aku lagi capek banget minggu ini", "allowReportContext": True},
+            )
+        assert res.status_code == 200
+        assert res.json()["text"]
+        assert "KONTEKS ASESMEN MANDIRI TERBARU PENGGUNA" not in fake_llm.last_chat_system
+        assert "KONTEKS ASESMEN TEROTORISASI TERSEDIA" not in fake_llm.last_chat_system
+    finally:
+        app.state.pipeline = None
+        app.state.verifier = None
+        app.state.http_client = None
+        get_settings.cache_clear()

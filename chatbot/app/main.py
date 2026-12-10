@@ -16,8 +16,16 @@ from .rag.retriever import Retriever
 from .resources import load_resources
 from .schemas import ChatRequest, ChatResponse, MemoryOut, MessageOut, SessionOut, SummaryDraftResponse
 from .supabase_auth import SupabaseVerifier
+from .wellbeing_context import config_problem
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger(__name__)
+
+
+def assessment_context_status(settings) -> str:
+    if not settings.wellbeing_chatbot_context_enabled:
+        return "disabled"
+    return "misconfigured" if config_problem(settings) else "ready"
 
 
 @asynccontextmanager
@@ -35,6 +43,11 @@ async def lifespan(app: FastAPI):
         http = httpx.AsyncClient(timeout=8.0, follow_redirects=False, trust_env=False)
         app.state.http_client = http
         app.state.verifier = SupabaseVerifier(settings.supabase_url, settings.supabase_publishable_key, http)
+    if settings.wellbeing_chatbot_context_enabled:
+        if problem := config_problem(settings):
+            log.error("Konteks asesmen aktif tetapi belum siap: %s. Chat tetap jalan tanpa konteks.", problem)
+        else:
+            log.info("Konteks asesmen website aktif.")
     yield
     if http is not None:
         app.state.verifier = None
@@ -87,6 +100,7 @@ def health(p: ChatPipeline = Depends(pipeline)):
         "kb_documents": len(p.retriever.documents),
         "kb_chunks": len(p.retriever.chunks),
         "activities": len(p.resources.activities),
+        "assessment_context": assessment_context_status(p.settings),
     }
 
 
