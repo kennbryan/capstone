@@ -13,6 +13,7 @@ Identitas pengguna diambil dari header, bukan dari body:
   yang sudah memverifikasi token pengguna.
 """
 
+import logging
 from datetime import datetime, timezone
 from typing import NamedTuple
 
@@ -28,6 +29,8 @@ from .pipeline import ChatPipeline, SessionNotFound
 from .schemas import ChatRequest
 from .supabase_auth import AuthRejected, AuthUnavailable
 from .wellbeing_context import AssessmentUnavailable, AuthenticationRequired, read_assessment_context
+
+log = logging.getLogger(__name__)
 
 DEMO_TOKEN_PREFIX = "demo-session-"
 
