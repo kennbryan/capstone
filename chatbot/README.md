@@ -27,8 +27,6 @@ Every message goes through these steps:
 7. **Actions**: sources come only from retrieval hits, and activity ids are validated against the catalog. Psychologist and help buttons are added based on the risk level.
 8. **Memory manager** (background, every 4 user messages) updates the user's memory and the session summary.
 
-The architecture diagram is in [docs/arsitektur-ai.drawio](docs/arsitektur-ai.drawio). It has three pages: high level architecture, message flow, and AI models. Open it with draw.io or app.diagrams.net.
-
 ## Running locally
 
 ```bash
@@ -56,7 +54,7 @@ flutter run --dart-define=CHATBOT_BASE_URL=http://10.0.2.2:8000         # Androi
 flutter run -d chrome --dart-define=CHATBOT_BASE_URL=http://localhost:8000  # web, needs CORS_ORIGINS
 ```
 
-`CHATBOT_BASE_URL` defaults to `API_BASE_URL`, so once the main backend proxies `/chatbot/*` the extra define is not needed. Sign in with a demo account (*Masuk dengan akun demo*).
+`CHATBOT_BASE_URL` defaults to `API_BASE_URL`. Point it at this service so the app sends the user's Supabase token here directly; the website assessment context needs that token. Sign in with a demo account (*Masuk dengan akun demo*).
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -75,10 +73,10 @@ How the reply is mapped for the app:
 The user is identified from headers, never from the body:
 
 - `Authorization: Bearer demo-session-<userId>`: the device token of the app's demo accounts. Accepted while `MOBILE_DEMO_TOKENS=true` (default). Set it to `false` in production.
-- `Authorization: Bearer <Supabase access token>`: the real login session of the app. Verified against Supabase Auth (and the user's own active `PARTICIPANT` profile) when `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are set. See [docs/SUPABASE.md](docs/SUPABASE.md).
+- `Authorization: Bearer <Supabase access token>`: the real login session of the app. Verified against Supabase Auth (and the user's own active `PARTICIPANT` profile) when `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are set.
 - `X-Service-Key` + `X-User-Id`: for the main backend, which verifies real accounts and forwards the request.
 
-**Production note:** never ship `SERVICE_API_KEY` inside the app. Real accounts reach this service through the main backend, which checks the user's session and adds `X-Service-Key` and `X-User-Id`.
+**Production note:** never ship `SERVICE_API_KEY` inside the app. Real accounts call this service directly with their Supabase access token. Requests forwarded by the main backend (`X-Service-Key` + `X-User-Id`) still work, but carry no user token, so they get no website assessment context.
 
 ## Tests
 

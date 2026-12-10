@@ -156,6 +156,31 @@ def _resolve_ca_path(raw_ca: str) -> str:
     return str(candidate)
 
 
+def _psycopg_dsn(dsn: str) -> str:
+    # DATABASE_URL memakai skema SQLAlchemy; psycopg hanya menerima postgresql://.
+    prefix = "postgresql+psycopg://"
+    return "postgresql://" + dsn[len(prefix):] if dsn.startswith(prefix) else dsn
+
+
+def config_problem(settings: "Settings") -> str | None:
+    """Alasan konfigurasi konteks asesmen belum siap, atau None bila siap.
+
+    Dipakai saat startup dan /health. Pesannya tidak pernah memuat nilai rahasia.
+    """
+    try:
+        _resolve_auth_and_audience(settings)
+    except AssessmentUnavailable:
+        return "SUPABASE_URL atau SUPABASE_PUBLISHABLE_KEY belum benar"
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", settings.wellbeing_chatbot_signer_key_hex.strip()):
+        return "WELLBEING_CHATBOT_SIGNER_KEY_HEX harus 64 karakter hex"
+    if not settings.wellbeing_chatbot_database_url.strip():
+        return "WELLBEING_CHATBOT_DATABASE_URL belum diisi"
+    ca_file = _resolve_ca_path(settings.wellbeing_chatbot_db_ca_file.strip())
+    if not ca_file or not Path(ca_file).is_file():
+        return "file WELLBEING_CHATBOT_DB_CA_FILE tidak ditemukan"
+    return None
+
+
 def _query_gateway_sync(
     actor: str,
     audience: str,
@@ -259,11 +284,11 @@ async def read_assessment_context(
         if settings is not None
         else os.environ.get("WELLBEING_CHATBOT_SIGNER_KEY_HEX", "")
     ).strip()
-    dsn = (
+    dsn = _psycopg_dsn((
         settings.wellbeing_chatbot_database_url
         if settings is not None
         else os.environ.get("WELLBEING_CHATBOT_DATABASE_URL", "")
-    ).strip()
+    ).strip())
     raw_ca = (
         settings.wellbeing_chatbot_db_ca_file
         if settings is not None

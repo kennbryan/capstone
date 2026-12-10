@@ -3,7 +3,6 @@
 runtime
 tests
 eval
-docs
 migrations
 __pycache__
 *.pyc
