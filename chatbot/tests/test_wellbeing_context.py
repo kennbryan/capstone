@@ -319,3 +319,37 @@ def test_mobile_chat_injects_consented_report_without_persisting_scores_and_resp
         app.state.verifier = None
         app.state.http_client = None
         get_settings.cache_clear()
+
+
+def _ready_cfg(settings, **overrides):
+    values = {
+        "supabase_url": "https://syntheticprojectref0.supabase.co",
+        "supabase_publishable_key": PUB_KEY,
+        "wellbeing_chatbot_context_enabled": True,
+        "wellbeing_chatbot_database_url": "postgresql://chatbot_app:secret-pw@pooler:5432/postgres",
+        "wellbeing_chatbot_db_ca_file": "certs/supabase-prod-ca-2021.crt",
+        "wellbeing_chatbot_signer_key_hex": SIGNER_HEX,
+    }
+    values.update(overrides)
+    return settings.model_copy(update=values)
+
+
+def test_config_problem_reports_missing_parts_without_secrets(settings):
+    from app.main import assessment_context_status
+    from app.wellbeing_context import config_problem
+
+    assert config_problem(_ready_cfg(settings)) is None
+    assert assessment_context_status(_ready_cfg(settings)) == "ready"
+    assert assessment_context_status(_ready_cfg(settings, wellbeing_chatbot_context_enabled=False)) == "disabled"
+
+    broken = [
+        _ready_cfg(settings, supabase_url="http://localhost:54321"),
+        _ready_cfg(settings, wellbeing_chatbot_signer_key_hex="abc"),
+        _ready_cfg(settings, wellbeing_chatbot_database_url=""),
+        _ready_cfg(settings, wellbeing_chatbot_db_ca_file="certs/tidak-ada.crt"),
+    ]
+    for cfg in broken:
+        problem = config_problem(cfg)
+        assert problem
+        assert "secret-pw" not in problem and SIGNER_HEX not in problem
+        assert assessment_context_status(cfg) == "misconfigured"
