@@ -10,7 +10,11 @@ Identitas pengguna diambil dari header, bukan dari body:
 - `Authorization: Bearer demo-session-<userId>` untuk akun demo aplikasi
   (aktif jika MOBILE_DEMO_TOKENS=true);
 - `X-Service-Key` + `X-User-Id` jika permintaan diteruskan backend utama
-  yang sudah memverifikasi token pengguna.
+  yang sudah memverifikasi token pengguna. Jalur ini tidak membawa token pengguna,
+  jadi konteks asesmen website tidak dibaca.
+
+Konteks asesmen hanya personalisasi: bila gateway website tidak tersedia, balasan
+tetap dibuat tanpa konteks.
 """
 
 import logging
