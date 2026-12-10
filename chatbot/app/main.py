@@ -100,6 +100,7 @@ def health(p: ChatPipeline = Depends(pipeline)):
         "kb_documents": len(p.retriever.documents),
         "kb_chunks": len(p.retriever.chunks),
         "activities": len(p.resources.activities),
+        "assessment_context": assessment_context_status(p.settings),
     }
 
 
