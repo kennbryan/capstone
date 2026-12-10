@@ -56,7 +56,7 @@ flutter run --dart-define=CHATBOT_BASE_URL=http://10.0.2.2:8000         # Androi
 flutter run -d chrome --dart-define=CHATBOT_BASE_URL=http://localhost:8000  # web, needs CORS_ORIGINS
 ```
 
-`CHATBOT_BASE_URL` defaults to `API_BASE_URL`, so once the main backend proxies `/chatbot/*` the extra define is not needed. Sign in with a demo account (*Masuk dengan akun demo*).
+`CHATBOT_BASE_URL` defaults to `API_BASE_URL`. Point it at this service so the app sends the user's Supabase token here directly; the website assessment context needs that token. Sign in with a demo account (*Masuk dengan akun demo*).
 
 | Method | Path | Purpose |
 |---|---|---|
