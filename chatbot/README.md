@@ -27,8 +27,6 @@ Every message goes through these steps:
 7. **Actions**: sources come only from retrieval hits, and activity ids are validated against the catalog. Psychologist and help buttons are added based on the risk level.
 8. **Memory manager** (background, every 4 user messages) updates the user's memory and the session summary.
 
-The architecture diagram is in [docs/arsitektur-ai.drawio](docs/arsitektur-ai.drawio). It has three pages: high level architecture, message flow, and AI models. Open it with draw.io or app.diagrams.net.
-
 ## Running locally
 
 ```bash
