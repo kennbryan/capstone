@@ -105,7 +105,7 @@ class ChatRepositoryImpl implements ChatRepository {
   Future<void> clearHistory(String userId) => _history.clear(userId);
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 ChatRepository chatRepository(Ref ref) {
   return ChatRepositoryImpl(
     ChatRemoteSource(ref.watch(chatbotDioProvider)),
