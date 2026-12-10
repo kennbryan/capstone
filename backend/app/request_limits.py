@@ -8,6 +8,8 @@ from starlette.responses import JSONResponse
 from .auth import MESSAGES
 
 POST_BODY_LIMITS = {"/checkins": 4096, "/chatbot/messages": 64 * 1024}
+PUT_BODY_LIMITS = {"/consents": 4096}
+METHOD_BODY_LIMITS = {"POST": POST_BODY_LIMITS, "PUT": PUT_BODY_LIMITS}
 
 
 def unique_object(pairs):
@@ -24,10 +26,11 @@ class JsonBodyLimit:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["method"] != "POST":
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        max_bytes = POST_BODY_LIMITS.get(scope["path"].rstrip("/"))
+        route_limits = METHOD_BODY_LIMITS.get(scope["method"])
+        max_bytes = route_limits.get(scope["path"].rstrip("/")) if route_limits else None
         if max_bytes is None:
             await self.app(scope, receive, send)
             return

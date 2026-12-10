@@ -27,7 +27,7 @@ from pydantic.alias_generators import to_camel
 from sqlalchemy import delete, select
 
 from .config import get_settings
-from .db import ChatSession, UserMemory
+from .db import ChatSession, Message, UserMemory
 from .memory import update_memory
 from .pipeline import ChatPipeline, SessionNotFound
 from .schemas import ChatRequest
@@ -153,11 +153,14 @@ def _activity_payload(activity: dict) -> dict:
     }
 
 
-def to_mobile(response, p: ChatPipeline) -> MobileMessageOut:
+def _map_actions_for_mobile(raw_actions: list, p: ChatPipeline) -> tuple[list[LearnRefOut], list[ActionOut]]:
     suggestions, actions = [], []
-    for action in response.actions:
-        if action.type == "open_activity":
-            activity_id = action.payload.get("activity_id")
+    for action in raw_actions:
+        action_type = action["type"] if isinstance(action, dict) else action.type
+        action_label = action["label"] if isinstance(action, dict) else action.label
+        action_payload = (action.get("payload") or {}) if isinstance(action, dict) else (action.payload or {})
+        if action_type == "open_activity":
+            activity_id = action_payload.get("activity_id")
             activity = p.resources.activities.get(activity_id)
             if activity is None:
                 continue
@@ -167,7 +170,12 @@ def to_mobile(response, p: ChatPipeline) -> MobileMessageOut:
                 actions.append(ActionOut(type="open_activity", label=activity["title"],
                                          payload=_activity_payload(activity)))
         else:
-            actions.append(ActionOut(type=action.type, label=action.label, payload=action.payload))
+            actions.append(ActionOut(type=action_type, label=action_label, payload=action_payload))
+    return suggestions, actions
+
+
+def to_mobile(response, p: ChatPipeline) -> MobileMessageOut:
+    suggestions, actions = _map_actions_for_mobile(response.actions, p)
     return MobileMessageOut(
         id=response.message_id,
         type="crisis" if response.route == "crisis" else "normal",
@@ -183,7 +191,63 @@ def to_mobile(response, p: ChatPipeline) -> MobileMessageOut:
     )
 
 
+def _stored_message_to_mobile(msg: Message, p: ChatPipeline) -> MobileMessageOut:
+    created = msg.created_at.replace(tzinfo=msg.created_at.tzinfo or timezone.utc)
+    if msg.role == "user":
+        return MobileMessageOut(
+            id=msg.id,
+            role="user",
+            type="normal",
+            text=msg.content,
+            created_at=created,
+            conversation_id=msg.session_id,
+        )
+    suggestions, actions = _map_actions_for_mobile(msg.actions or [], p)
+    sources = [
+        SourceRefOut(
+            article_id=s["id"],
+            title=s["title"],
+            source_name=s.get("source_name"),
+            url=s.get("url"),
+        )
+        for s in (msg.sources or [])
+        if isinstance(s, dict) and s.get("id") and s.get("title")
+    ]
+    return MobileMessageOut(
+        id=msg.id,
+        role="assistant",
+        type="crisis" if msg.route == "crisis" else "normal",
+        text=msg.content,
+        created_at=created,
+        conversation_id=msg.session_id,
+        sources=sources,
+        suggestions=suggestions,
+        actions=actions,
+    )
+
+
 router = APIRouter(prefix="/chatbot", tags=["mobile"])
+
+
+@router.get("/conversations/latest", response_model=list[MobileMessageOut])
+def latest_conversation(user_id: str = Depends(current_user), p: ChatPipeline = Depends(pipeline)):
+    """Mengembalikan riwayat pesan dari percakapan terbaru pengguna (untuk sinkronisasi lintas perangkat)."""
+    with p.db() as db:
+        session = db.scalars(
+            select(ChatSession)
+            .where(ChatSession.user_id == user_id)
+            .order_by(ChatSession.updated_at.desc(), ChatSession.created_at.desc())
+            .limit(1)
+        ).first()
+        if session is None:
+            return []
+        rows = db.scalars(
+            select(Message)
+            .where(Message.session_id == session.id, Message.user_id == user_id)
+            .order_by(Message.created_at.asc())
+            .limit(200)
+        ).all()
+        return [_stored_message_to_mobile(m, p) for m in rows]
 
 
 @router.post("/messages", response_model=MobileMessageOut)

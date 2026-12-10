@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:msu_wellbeing/core/router/app_routes.dart';
 import 'package:msu_wellbeing/core/theme/app_colors.dart';
 import 'package:msu_wellbeing/core/theme/app_spacing.dart';
 import 'package:msu_wellbeing/core/widgets/app_card.dart';
@@ -64,6 +66,15 @@ class MoodInsightCard extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
         MoodTrendChart(days: week.days),
+        const SizedBox(height: AppSpacing.sm),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => context.push(AppRoutes.checkInHistory),
+            icon: const Icon(Icons.history, size: AppSizes.iconSm),
+            label: Text(l10n.homeMoodHistoryAction),
+          ),
+        ),
       ],
     );
   }

@@ -105,6 +105,18 @@ class AuthRepositoryImpl implements AuthRepository {
     AppLogger.event('auth.logout');
   }
 
+  @override
+  Future<Result<void>> resetPassword(String email) => Result.guard(
+    'auth.reset_password',
+    () => _source.resetPassword(email.trim()),
+  );
+
+  @override
+  Future<Result<void>> resendConfirmationEmail(String email) => Result.guard(
+    'auth.resend_confirmation',
+    () => _source.resendConfirmationEmail(email.trim()),
+  );
+
   Future<void> _saveUser(UserDto user) =>
       _storage.write(SecureKeys.user, jsonEncode(user.toJson()));
 

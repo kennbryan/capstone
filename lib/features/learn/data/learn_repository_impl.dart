@@ -53,6 +53,6 @@ LearnRepository learnRepository(Ref ref) {
   return const LearnRepositoryImpl();
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 GardenRepository gardenRepository(Ref ref) =>
     GardenRepositoryImpl(ref.watch(preferencesProvider));

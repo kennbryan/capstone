@@ -24,13 +24,31 @@ class ConsentLocalSource {
     SecureKeys.consentHistory,
     jsonEncode([for (final record in history) record.toJson()]),
   );
+
+  Future<List<ConsentRecordDto>> loadPending() async {
+    final raw = await _storage.read(SecureKeys.pendingConsents);
+    if (raw == null) return const [];
+    final list = jsonDecode(raw) as List<Object?>;
+    return [
+      for (final item in list)
+        ConsentRecordDto.fromJson(item! as Map<String, Object?>),
+    ];
+  }
+
+  Future<void> savePending(List<ConsentRecordDto> pending) => pending.isEmpty
+      ? _storage.delete(SecureKeys.pendingConsents)
+      : _storage.write(
+          SecureKeys.pendingConsents,
+          jsonEncode([for (final record in pending) record.toJson()]),
+        );
 }
 
 /// Consent records on the server.
 ///
-/// **For the backend team** (auth: `Authorization: Bearer <accessToken>`):
+/// Auth: `Authorization: Bearer <accessToken>`
 ///
-/// `PUT /consents` → 200/204, appends one record to the user's history:
+/// - `GET /consents` → 200, array of consent records ordered oldest first.
+/// - `PUT /consents` → 200/204, appends one record to the user's history:
 /// ```json
 /// {
 ///   "version": 1,
@@ -38,16 +56,18 @@ class ConsentLocalSource {
 ///   "grantedAt": "2026-10-26T08:00:00.000Z"
 /// }
 /// ```
-/// `processData` is required to use the app; `personalizeWithReport`
-/// (the assistant may read the latest report summary) is optional and can
-/// be withdrawn later, which sends a new record without it.
-///
-/// `GET /consents` (planned): current consent plus history, same shape.
-/// The first consent is given before login, so it may arrive later.
 class ConsentRemoteSource {
   const new(this._dio);
 
   final Dio _dio;
+
+  Future<List<ConsentRecordDto>> getAll() async {
+    final response = await _dio.get<List<Object?>>('/consents');
+    return [
+      for (final item in response.data!)
+        ConsentRecordDto.fromJson(item! as Map<String, Object?>),
+    ];
+  }
 
   Future<void> put(ConsentRecordDto record) =>
       _dio.put<void>('/consents', data: record.toJson());

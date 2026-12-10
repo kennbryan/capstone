@@ -19,7 +19,10 @@ import '../../helpers/fakes.dart';
 import '../../helpers/pump_app.dart';
 
 class _UnconfirmedEmailAuthSource extends FakeAuthSource {
-  const new();
+  new();
+
+  final List<String> resentEmails = [];
+  final List<String> resetEmails = [];
 
   @override
   Future<Never> login({required String email, required String password}) {
@@ -28,6 +31,16 @@ class _UnconfirmedEmailAuthSource extends FakeAuthSource {
       statusCode: 400,
       emailNotConfirmed: true,
     );
+  }
+
+  @override
+  Future<void> resendConfirmationEmail(String email) async {
+    resentEmails.add(email);
+  }
+
+  @override
+  Future<void> resetPassword(String email) async {
+    resetEmails.add(email);
   }
 }
 
@@ -102,11 +115,12 @@ void main() {
     );
 
     testWidgets(
-      'shows Indonesian guidance when website signup email is unconfirmed',
+      'shows Indonesian guidance and resend action when email is unconfirmed',
       (tester) async {
+        final authSource = _UnconfirmedEmailAuthSource();
         final deps = await TestDeps.create();
         deps.authRepository = AuthRepositoryImpl(
-          const _UnconfirmedEmailAuthSource(),
+          authSource,
           deps.secureStorage,
         );
         await pumpScreen(
@@ -138,8 +152,108 @@ void main() {
           find.textContaining('Email akunmu belum dikonfirmasi'),
           findsOneWidget,
         );
+
+        final resend = find.text('Kirim ulang email verifikasi');
+        expect(resend, findsOneWidget);
+        await tester.ensureVisible(resend);
+        await tester.tap(resend);
+        await tester.pumpAndSettle();
+
+        expect(authSource.resentEmails, ['mhs@student.telkomuniversity.id']);
+        expect(
+          find.textContaining('Email verifikasi sudah dikirim ulang'),
+          findsOneWidget,
+        );
       },
     );
+
+    testWidgets('forgot password dialog requests Supabase reset email', (
+      tester,
+    ) async {
+      final authSource = _UnconfirmedEmailAuthSource();
+      final deps = await TestDeps.create();
+      deps.authRepository = AuthRepositoryImpl(authSource, deps.secureStorage);
+      await pumpScreen(
+        tester,
+        const LoginScreen(),
+        deps,
+        overrides: [
+          appConfigProvider.overrideWithValue(
+            const AppConfig(
+              apiBaseUrl: 'http://127.0.0.1:8001',
+              supabaseUrl: 'https://auth.msu.example',
+              supabasePublishableKey: 'sb_publishable_test',
+              demoLogin: false,
+              environment: Environment.dev,
+            ),
+          ),
+        ],
+      );
+
+      final forgot = find.text('Lupa kata sandi?');
+      expect(forgot, findsOneWidget);
+      await tester.ensureVisible(forgot);
+      await tester.tap(forgot);
+      await tester.pumpAndSettle();
+
+      final dialogFields = find.byType(EditableText);
+      await tester.enterText(
+        dialogFields.last,
+        'lupa@student.telkomuniversity.id',
+      );
+      await tester.tap(find.text('Kirim tautan'));
+      await tester.pumpAndSettle();
+
+      expect(authSource.resetEmails, ['lupa@student.telkomuniversity.id']);
+      expect(
+        find.textContaining('Tautan atur ulang kata sandi sudah dikirim'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('forgot password dialog requests Supabase reset email', (
+      tester,
+    ) async {
+      final authSource = _UnconfirmedEmailAuthSource();
+      final deps = await TestDeps.create();
+      deps.authRepository = AuthRepositoryImpl(authSource, deps.secureStorage);
+      await pumpScreen(
+        tester,
+        const LoginScreen(),
+        deps,
+        overrides: [
+          appConfigProvider.overrideWithValue(
+            const AppConfig(
+              apiBaseUrl: 'http://127.0.0.1:8001',
+              supabaseUrl: 'https://auth.msu.example',
+              supabasePublishableKey: 'sb_publishable_test',
+              demoLogin: false,
+              environment: Environment.dev,
+            ),
+          ),
+        ],
+      );
+
+      final forgot = find.text('Lupa kata sandi?');
+      expect(forgot, findsOneWidget);
+      await tester.ensureVisible(forgot);
+      await tester.tap(forgot);
+      await tester.pumpAndSettle();
+
+      final dialogFields = find.byType(EditableText);
+      await tester.enterText(
+        dialogFields.last,
+        'lupa@student.telkomuniversity.id',
+      );
+      await tester.tap(find.text('Kirim tautan'));
+      await tester.pumpAndSettle();
+
+      expect(authSource.resetEmails, ['lupa@student.telkomuniversity.id']);
+      expect(
+        find.textContaining('Tautan atur ulang kata sandi sudah dikirim'),
+        findsOneWidget,
+      );
+    });
   });
 
   group('Mobile report personalization consent sync to Chatbot', () {

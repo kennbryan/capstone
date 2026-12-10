@@ -32,6 +32,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _password = TextEditingController();
   bool _obscure = true;
   bool _busy = false;
+  bool _resending = false;
+  bool _emailUnconfirmed = false;
   String? _error;
 
   @override
@@ -46,6 +48,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _emailUnconfirmed = false;
     });
     final failure = await ref
         .read(authControllerProvider.notifier)
@@ -54,6 +57,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final l10n = context.l10n;
     setState(() {
       _busy = false;
+      _emailUnconfirmed = failure?.emailNotConfirmed ?? false;
       _error = switch (failure) {
         null => null,
         ApiException(emailNotConfirmed: true) => l10n.loginEmailUnconfirmed,
@@ -61,6 +65,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         _ => l10n.describeError(failure),
       };
     });
+  }
+
+  Future<void> _resendConfirmation() async {
+    final email = _email.text.trim();
+    if (email.isEmpty || _resending) return;
+    setState(() => _resending = true);
+    final failure = await ref
+        .read(authControllerProvider.notifier)
+        .resendConfirmationEmail(email);
+    if (!mounted) return;
+    setState(() => _resending = false);
+    final l10n = context.l10n;
+    final message = failure == null
+        ? l10n.loginResendSent
+        : l10n.describeError(failure);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _showForgotPasswordDialog() async {
+    final l10n = context.l10n;
+    final submitted = await showDialog<String>(
+      context: context,
+      builder: (_) => _ForgotPasswordDialog(initialEmail: _email.text.trim()),
+    );
+    if (submitted == null || submitted.isEmpty || !mounted) return;
+    final failure = await ref
+        .read(authControllerProvider.notifier)
+        .resetPassword(submitted);
+    if (!mounted) return;
+    final message = failure == null
+        ? l10n.loginForgotSent
+        : l10n.describeError(failure);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openWebsite(String url) async {
@@ -83,6 +122,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final allowDemo =
         AppConfig.demoLoginEnabled &&
         ref.watch(appConfigProvider.select((config) => config.demoLogin));
+    final hasSupabase = ref.watch(
+      appConfigProvider.select((config) => config.hasSupabase),
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -107,7 +149,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           index: 1,
                           child: AppCard(
                             padding: const EdgeInsets.all(AppSpacing.xl),
-                            child: _form(l10n, theme),
+                            child: _form(l10n, theme, hasSupabase: hasSupabase),
                           ),
                         ),
                         const SizedBox(height: AppSpacing.md),
@@ -140,7 +182,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _form(AppLocalizations l10n, ThemeData theme) {
+  Widget _form(
+    AppLocalizations l10n,
+    ThemeData theme, {
+    required bool hasSupabase,
+  }) {
     return Form(
       key: _formKey,
       child: AutofillGroup(
@@ -187,6 +233,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               validator: (value) =>
                   (value ?? '').isEmpty ? l10n.loginPasswordRequired : null,
             ),
+            if (hasSupabase) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _busy ? null : _showForgotPasswordDialog,
+                  child: Text(l10n.loginForgotPassword),
+                ),
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: AppSpacing.md),
               Semantics(
@@ -198,6 +254,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
               ),
+              if (_emailUnconfirmed && hasSupabase) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _resending ? null : _resendConfirmation,
+                    icon: const Icon(Icons.mark_email_read_outlined),
+                    label: Text(l10n.loginResendConfirmation),
+                  ),
+                ),
+              ],
             ],
             const SizedBox(height: AppSpacing.xl),
             PrimaryButton(
@@ -208,6 +275,73 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Modal dialog that owns and safely disposes its email controller.
+class _ForgotPasswordDialog extends StatefulWidget {
+  const new({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialEmail,
+  );
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.loginForgotTitle),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.loginForgotBody),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: _controller,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: l10n.loginEmail,
+                prefixIcon: const Icon(Icons.mail_outline),
+              ),
+              validator: (value) =>
+                  (value ?? '').trim().isEmpty ? l10n.loginEmailRequired : null,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            Navigator.of(context).pop(_controller.text.trim());
+          },
+          child: Text(l10n.loginForgotSend),
+        ),
+      ],
     );
   }
 }

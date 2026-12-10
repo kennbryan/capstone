@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:msu_wellbeing/core/network/api_exception.dart';
 import 'package:msu_wellbeing/core/storage/preferences_service.dart';
 import 'package:msu_wellbeing/features/auth/presentation/controllers/auth_controller.dart';
@@ -26,8 +27,13 @@ class OnboardingController extends _$OnboardingController {
 class ConsentController extends _$ConsentController {
   @override
   Future<List<ConsentRecord>> build() async {
-    ref.watch(currentUserIdProvider);
-    final result = await ref.watch(consentRepositoryProvider).loadHistory();
+    final user = ref.watch(
+      authControllerProvider.select((state) => state.value),
+    );
+    final syncRemote = user != null && !user.isDemo;
+    final result = await ref
+        .watch(consentRepositoryProvider)
+        .loadHistory(syncRemote: syncRemote);
     return result.unwrap();
   }
 

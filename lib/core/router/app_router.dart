@@ -11,6 +11,7 @@ import 'package:msu_wellbeing/features/auth/presentation/screens/login_screen.da
 import 'package:msu_wellbeing/features/auth/presentation/screens/splash_screen.dart';
 import 'package:msu_wellbeing/features/chat/presentation/screens/assistant_memory_screen.dart';
 import 'package:msu_wellbeing/features/chat/presentation/screens/chat_screen.dart';
+import 'package:msu_wellbeing/features/checkin/presentation/screens/checkin_history_screen.dart';
 import 'package:msu_wellbeing/features/crisis/presentation/screens/crisis_screen.dart';
 import 'package:msu_wellbeing/features/home/presentation/screens/home_screen.dart';
 import 'package:msu_wellbeing/features/learn/presentation/screens/article_screen.dart';
@@ -67,6 +68,10 @@ GoRouter appRouter(Ref ref) {
                 path: AppRoutes.home,
                 builder: (context, state) => const HomeScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'checkins',
+                    builder: (context, state) => const CheckInHistoryScreen(),
+                  ),
                   GoRoute(
                     path: 'reports',
                     builder: (context, state) => const ReportListScreen(),

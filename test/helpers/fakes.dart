@@ -213,12 +213,16 @@ class ChatMockSource implements ChatSource {
 
   static final memoryItems = <MemoryItemDto>[];
 
+  /// Latest server history returned by [latestConversation] (empty by default).
+  static final serverHistory = <ChatMessageDto>[];
+
   /// Restarts the reply rotation between tests.
   static void reset() {
     _turn = 0;
     sentConversationIds.clear();
     sentAllowReportContext.clear();
     deletedConversations.clear();
+    serverHistory.clear();
     memoryItems
       ..clear()
       ..add(
@@ -327,6 +331,12 @@ class ChatMockSource implements ChatSource {
   }
 
   @override
+  Future<List<ChatMessageDto>> latestConversation() async {
+    await _settings.latency();
+    return List.of(serverHistory);
+  }
+
+  @override
   Future<void> deleteConversation(String conversationId) async {
     await _settings.latency();
     deletedConversations.add(conversationId);
@@ -400,4 +410,10 @@ class FakeAuthSource implements AuthSource {
 
   @override
   Future<void> logout() async {}
+
+  @override
+  Future<void> resetPassword(String email) async {}
+
+  @override
+  Future<void> resendConfirmationEmail(String email) async {}
 }

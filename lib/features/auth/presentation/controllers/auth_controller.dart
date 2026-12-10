@@ -75,6 +75,28 @@ class AuthController extends _$AuthController {
     );
   }
 
+  /// Returns the failure, or null on success.
+  Future<ApiException?> resetPassword(String email) async {
+    final result = await ref
+        .read(authRepositoryProvider)
+        .resetPassword(email.trim());
+    return result.fold<ApiException?>(
+      onSuccess: (_) => null,
+      onFailure: (error) => error,
+    );
+  }
+
+  /// Returns the failure, or null on success.
+  Future<ApiException?> resendConfirmationEmail(String email) async {
+    final result = await ref
+        .read(authRepositoryProvider)
+        .resendConfirmationEmail(email.trim());
+    return result.fold<ApiException?>(
+      onSuccess: (_) => null,
+      onFailure: (error) => error,
+    );
+  }
+
   Future<void>? _loggingOut;
 
   /// Clears tokens, chat history, consent, and cached user data.

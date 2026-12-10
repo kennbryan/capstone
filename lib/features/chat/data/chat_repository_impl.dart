@@ -75,7 +75,20 @@ class ChatRepositoryImpl implements ChatRepository {
   @override
   Future<List<ChatMessage>> loadHistory(String userId) async {
     try {
-      return [for (final dto in await _history.load(userId)) dto.toEntity()];
+      final local = await _history.load(userId);
+      if (local.isNotEmpty) {
+        return [for (final dto in local) dto.toEntity()];
+      }
+      try {
+        final remote = await _source.latestConversation();
+        if (remote.isNotEmpty) {
+          await _history.save(userId, remote);
+          return [for (final dto in remote) dto.toEntity()];
+        }
+      } on Object catch (error, stackTrace) {
+        AppLogger.error('chat.history.remote', error, stackTrace);
+      }
+      return const [];
     } on Object catch (error, stackTrace) {
       AppLogger.error('chat.history.load', error, stackTrace);
       return const [];
@@ -92,7 +105,7 @@ class ChatRepositoryImpl implements ChatRepository {
   Future<void> clearHistory(String userId) => _history.clear(userId);
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 ChatRepository chatRepository(Ref ref) {
   return ChatRepositoryImpl(
     ChatRemoteSource(ref.watch(chatbotDioProvider)),
