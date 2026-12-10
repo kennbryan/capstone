@@ -369,3 +369,35 @@ async def test_sqlalchemy_style_dsn_is_accepted(settings):
         ctx = await read_assessment_context("valid-jwt", settings=cfg, http_client=http_client, connect_fn=connect_fn)
     assert ctx is not None
     assert seen == ["postgresql://chatbot_app:pw@pooler:5432/postgres"]
+
+
+def test_mobile_chat_continues_without_context_when_gateway_unavailable(pipeline, fake_llm, monkeypatch):
+    from app.main import app
+
+    cfg = _ready_cfg(pipeline.settings, mobile_demo_tokens=False)
+    monkeypatch.setattr("app.mobile_api.get_settings", lambda: cfg)
+
+    async def failing_reader(token, **kwargs):
+        raise AssessmentUnavailable("ASSESSMENT_CONTEXT_UNAVAILABLE")
+
+    monkeypatch.setattr("app.mobile_api.read_assessment_context", failing_reader)
+    http_client = httpx.AsyncClient(transport=_auth_transport())
+    app.state.pipeline = pipeline
+    app.state.http_client = http_client
+    app.state.verifier = SupabaseVerifier(cfg.supabase_url, cfg.supabase_publishable_key, http_client)
+    try:
+        with TestClient(app) as client:
+            res = client.post(
+                "/chatbot/messages",
+                headers={"Authorization": "Bearer real-user-jwt"},
+                json={"text": "Aku lagi capek banget minggu ini", "allowReportContext": True},
+            )
+        assert res.status_code == 200
+        assert res.json()["text"]
+        assert "KONTEKS ASESMEN MANDIRI TERBARU PENGGUNA" not in fake_llm.last_chat_system
+        assert "KONTEKS ASESMEN TEROTORISASI TERSEDIA" not in fake_llm.last_chat_system
+    finally:
+        app.state.pipeline = None
+        app.state.verifier = None
+        app.state.http_client = None
+        get_settings.cache_clear()
