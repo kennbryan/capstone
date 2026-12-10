@@ -43,6 +43,11 @@ async def lifespan(app: FastAPI):
         http = httpx.AsyncClient(timeout=8.0, follow_redirects=False, trust_env=False)
         app.state.http_client = http
         app.state.verifier = SupabaseVerifier(settings.supabase_url, settings.supabase_publishable_key, http)
+    if settings.wellbeing_chatbot_context_enabled:
+        if problem := config_problem(settings):
+            log.error("Konteks asesmen aktif tetapi belum siap: %s. Chat tetap jalan tanpa konteks.", problem)
+        else:
+            log.info("Konteks asesmen website aktif.")
     yield
     if http is not None:
         app.state.verifier = None
