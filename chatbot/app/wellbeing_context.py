@@ -156,6 +156,12 @@ def _resolve_ca_path(raw_ca: str) -> str:
     return str(candidate)
 
 
+def _psycopg_dsn(dsn: str) -> str:
+    # DATABASE_URL memakai skema SQLAlchemy; psycopg hanya menerima postgresql://.
+    prefix = "postgresql+psycopg://"
+    return "postgresql://" + dsn[len(prefix):] if dsn.startswith(prefix) else dsn
+
+
 def _query_gateway_sync(
     actor: str,
     audience: str,
@@ -259,11 +265,11 @@ async def read_assessment_context(
         if settings is not None
         else os.environ.get("WELLBEING_CHATBOT_SIGNER_KEY_HEX", "")
     ).strip()
-    dsn = (
+    dsn = _psycopg_dsn((
         settings.wellbeing_chatbot_database_url
         if settings is not None
         else os.environ.get("WELLBEING_CHATBOT_DATABASE_URL", "")
-    ).strip()
+    ).strip())
     raw_ca = (
         settings.wellbeing_chatbot_db_ca_file
         if settings is not None
