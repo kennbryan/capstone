@@ -78,7 +78,7 @@ The user is identified from headers, never from the body:
 - `Authorization: Bearer <Supabase access token>`: the real login session of the app. Verified against Supabase Auth (and the user's own active `PARTICIPANT` profile) when `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are set. See [docs/SUPABASE.md](docs/SUPABASE.md).
 - `X-Service-Key` + `X-User-Id`: for the main backend, which verifies real accounts and forwards the request.
 
-**Production note:** never ship `SERVICE_API_KEY` inside the app. Real accounts reach this service through the main backend, which checks the user's session and adds `X-Service-Key` and `X-User-Id`.
+**Production note:** never ship `SERVICE_API_KEY` inside the app. Real accounts call this service directly with their Supabase access token. Requests forwarded by the main backend (`X-Service-Key` + `X-User-Id`) still work, but carry no user token, so they get no website assessment context.
 
 ## Tests
 
