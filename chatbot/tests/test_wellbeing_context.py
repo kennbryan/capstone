@@ -353,3 +353,19 @@ def test_config_problem_reports_missing_parts_without_secrets(settings):
         assert problem
         assert "secret-pw" not in problem and SIGNER_HEX not in problem
         assert assessment_context_status(cfg) == "misconfigured"
+
+
+async def test_sqlalchemy_style_dsn_is_accepted(settings):
+    cfg = _ready_cfg(
+        settings, wellbeing_chatbot_database_url="postgresql+psycopg://chatbot_app:pw@pooler:5432/postgres"
+    )
+    seen = []
+
+    def connect_fn(dsn, **kwargs):
+        seen.append(dsn)
+        return _FakeConn()
+
+    async with httpx.AsyncClient(transport=_auth_transport()) as http_client:
+        ctx = await read_assessment_context("valid-jwt", settings=cfg, http_client=http_client, connect_fn=connect_fn)
+    assert ctx is not None
+    assert seen == ["postgresql://chatbot_app:pw@pooler:5432/postgres"]
