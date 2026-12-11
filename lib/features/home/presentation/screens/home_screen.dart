@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:msu_wellbeing/core/theme/app_spacing.dart';
 import 'package:msu_wellbeing/core/widgets/calm_scene.dart';
 import 'package:msu_wellbeing/core/widgets/fade_slide_in.dart';
-import 'package:msu_wellbeing/features/assessment/presentation/controllers/reports_controller.dart';
-import 'package:msu_wellbeing/features/assessment/presentation/widgets/report_widgets.dart';
 import 'package:msu_wellbeing/features/checkin/presentation/controllers/checkin_controller.dart';
 import 'package:msu_wellbeing/features/home/presentation/controllers/home_controllers.dart';
 import 'package:msu_wellbeing/features/home/presentation/widgets/daily_focus_card.dart';
@@ -15,8 +13,8 @@ import 'package:msu_wellbeing/features/learn/presentation/widgets/self_care_widg
 
 /// Beranda, short and in order of need: a landscape greeting with the
 /// one-tap check-in, the two ways to talk, a next step once today is
-/// checked in, the weekly mood, today's self-care, the latest report, and
-/// recommendations.
+/// checked in, the weekly mood, today's self-care, and recommendations.
+/// Reports are not shown here; users ask the assistant about them instead.
 class HomeScreen extends ConsumerWidget {
   const new({super.key});
 
@@ -25,12 +23,11 @@ class HomeScreen extends ConsumerWidget {
     Future<void> refresh() async {
       ref
         ..invalidate(checkInControllerProvider)
-        ..invalidate(reportsProvider)
         ..invalidate(homeRecommendationsProvider);
       try {
-        await ref.read(reportsProvider.future);
+        await ref.read(homeRecommendationsProvider.future);
       } on Object {
-        // The report section shows its own error state.
+        // The recommendations section shows its own error state.
       }
     }
 
@@ -65,13 +62,6 @@ class HomeScreen extends ConsumerWidget {
                   pad(
                     const FadeSlideIn(
                       index: 6,
-                      child: LatestReportSection(compact: true),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  pad(
-                    const FadeSlideIn(
-                      index: 7,
                       child: RecommendationsSection(),
                     ),
                   ),

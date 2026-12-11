@@ -137,9 +137,7 @@
   "weekDayLabel": "{day}: {mood}",
   "@weekDayLabel": {"placeholders": {"day": {"type": "String"}, "mood": {"type": "String"}}},
 
-  "reportLatestTitle": "Rapor terbaru",
   "reportSeeDetail": "Lihat detail",
-  "reportSeeAll": "Lihat semua",
   "reportEmptyTitle": "Kamu belum mengikuti asesmen",
   "reportEmptyAction": "Mulai asesmen di website",
   "reportListTitle": "Rapor asesmen",

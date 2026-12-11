@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:msu_wellbeing/core/router/app_routes.dart';
 
 import '../../../../helpers/fakes.dart';
 import '../../../../helpers/pump_app.dart';
@@ -15,10 +19,20 @@ Future<void> _reveal(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Opens the report list. Beranda no longer shows reports; the assistant
+/// links to them.
+Future<void> _openReports(WidgetTester tester) async {
+  unawaited(
+    GoRouter.of(tester.element(find.text('Halo, Rani')))
+        .push(AppRoutes.reports),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(CheckInMockSource.reset);
 
-  testWidgets('shows greeting, check-in, actions, and latest report', (
+  testWidgets('shows greeting, check-in, actions, without reports', (
     tester,
   ) async {
     await pumpApp(tester, await TestDeps.signedIn());
@@ -35,21 +49,17 @@ void main() {
       120,
       scrollable: _page,
     );
-
-    await tester.scrollUntilVisible(
-      find.text('Rapor Kesejahteraan Diri — Oktober'),
-      200,
-      scrollable: _page,
-    );
-    expect(find.text('Lihat detail'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Mungkin bermanfaat'),
       200,
       scrollable: _page,
     );
+    // Reports are asked about in chat, not shown on Beranda.
+    expect(find.text('Rapor Kesejahteraan Diri — Oktober'), findsNothing);
+    expect(find.text('Lihat detail'), findsNothing);
   });
 
-  testWidgets('empty report state invites the user to the website', (
+  testWidgets('empty report list invites the user to the website', (
     tester,
   ) async {
     final deps = await TestDeps.signedIn(
@@ -59,32 +69,9 @@ void main() {
       ),
     );
     await pumpApp(tester, deps);
+    await _openReports(tester);
 
-    await tester.scrollUntilVisible(
-      find.text('Kamu belum mengikuti asesmen'),
-      200,
-      scrollable: _page,
-    );
-    expect(find.text('Mulai asesmen di website'), findsOneWidget);
-  });
-
-  testWidgets('error state offers a retry', (tester) async {
-    final deps = await TestDeps.signedIn(
-      mockSettings: const MockSettings(
-        instant: true,
-        reports: MockScenario.error,
-      ),
-    );
-    await pumpApp(tester, deps);
-
-    // Beranda shows a one-row error with a retry, not a full error page.
-    await tester.scrollUntilVisible(
-      find.text('Coba lagi'),
-      200,
-      scrollable: _page,
-    );
-    expect(find.text('Coba lagi'), findsOneWidget);
-    expect(find.text('Ada kendala'), findsNothing);
+    expect(find.text('Kamu belum mengikuti asesmen'), findsOneWidget);
   });
 
   testWidgets('one tap saves the check-in and adapts the suggestion', (
@@ -137,9 +124,9 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, await TestDeps.signedIn());
+    await _openReports(tester);
 
-    await _reveal(tester, find.text('Lihat detail'));
-    await tester.tap(find.text('Lihat detail'));
+    await tester.tap(find.text('Lihat detail').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Tuntutan akademik'), findsOneWidget);
