@@ -6,12 +6,12 @@ import 'package:msu_wellbeing/core/theme/app_spacing.dart';
 import 'package:msu_wellbeing/core/theme/app_typography.dart';
 import 'package:msu_wellbeing/l10n/l10n.dart';
 
-/// MSU logo.
+/// MSU logo: the logo of MSU's Unit Layanan Konseling dan Mualaf.
 ///
-/// Uses `assets/images/msu_logo.png` when it is bundled. Until DKMSU
-/// provides the official file, a simple placeholder mark is drawn instead
-/// (a dome on a brand-gradient badge with "MSU").
-// TODO(DKMSU): add the official logo as assets/images/msu_logo.png.
+/// Loads `assets/images/msu_logo.png` and shows it on a white rounded card,
+/// because the artwork has a white background and sits on brand-colored
+/// screens. If the file is missing, a simple placeholder mark is drawn
+/// instead (a dome on a brand-gradient badge with "MSU").
 class MsuLogo extends StatelessWidget {
   const new({this.size = AppSizes.logo, this.onBrand = false, super.key});
 
@@ -32,6 +32,14 @@ class MsuLogo extends StatelessWidget {
         child: Image.asset(
           asset,
           fit: BoxFit.contain,
+          excludeFromSemantics: true,
+          frameBuilder: (context, child, _, _) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(size * 0.24),
+            ),
+            child: Padding(padding: EdgeInsets.all(size * 0.08), child: child),
+          ),
           errorBuilder: (context, _, _) =>
               _PlaceholderMark(size: size, onBrand: onBrand),
         ),
@@ -69,22 +77,6 @@ class _PlaceholderMark extends StatelessWidget {
   }
 }
 
-/// The bare placeholder mark (no badge) in [color]. Used to generate the
-/// launcher icon and launch splash (`tool/generate_icons.dart`).
-class MsuLogoMark extends StatelessWidget {
-  const new({required this.color, this.showText = true, super.key});
-
-  final Color color;
-  final bool showText;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _DomePainter(color: color, showText: showText),
-    child: const SizedBox.expand(),
-  );
-}
-
-/// A dome with a spire and two minarets, plus "MSU" for larger sizes.
 class _DomePainter extends CustomPainter {
   const new({required this.color, required this.showText});
 

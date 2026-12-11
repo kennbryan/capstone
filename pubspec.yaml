@@ -47,14 +47,13 @@ dev_dependencies:
   riverpod_lint: ^3.1.9
   very_good_analysis: ^11.0.0
 
-# Launcher icons from the placeholder mark (tool/generate_icons.dart).
-# TODO(DKMSU): regenerate from the official logo.
+# Launcher icons from the emblem of the official logo (assets/images/msu_logo.png).
 flutter_launcher_icons:
   android: true
   ios: true
   image_path: assets/icon/icon.png
   remove_alpha_ios: true
-  adaptive_icon_background: "#1F7A4D"
+  adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: assets/icon/foreground.png
   min_sdk_android: 24
 

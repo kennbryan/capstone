@@ -41,6 +41,7 @@ abstract final class AppSizes {
   static const double breathingMin = 120;
   static const double breathingMax = 240;
   static const double progressRing = 280;
+  static const double logoLg = 168;
   static const double logo = 96;
   static const double logoSm = 44;
   static const double logoXs = 32;

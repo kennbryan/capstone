@@ -23,7 +23,7 @@ class SplashScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const MsuLogo(onBrand: true),
+                  const MsuLogo(size: AppSizes.logoLg, onBrand: true),
                   const SizedBox(height: AppSpacing.xl),
                   Text(
                     l10n.appTitle,
