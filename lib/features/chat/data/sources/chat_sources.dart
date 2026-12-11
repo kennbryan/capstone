@@ -95,7 +95,6 @@ abstract interface class ChatSource {
 ///   { "type": "open_psychologist_chat", "label": "Chat dengan psikolog" },
 ///   { "type": "prepare_summary",
 ///     "label": "Siapkan ringkasan untuk psikolog" },
-///   { "type": "open_report", "label": "Buka menu Rapor" },
 ///   { "type": "open_activity", "label": "Grounding",
 ///     "payload": { "id": "grounding-dwm", "title": "Grounding",
 ///       "durationMin": 3, "description": "...", "steps": ["..."],

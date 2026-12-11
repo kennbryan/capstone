@@ -24,7 +24,6 @@ class ChatActionCard extends ConsumerWidget {
     ChatActionType.prepareSummary => Icons.edit_note,
     ChatActionType.callPhone => Icons.call_outlined,
     ChatActionType.openUrl => Icons.open_in_new,
-    ChatActionType.openReport => Icons.insights_outlined,
     ChatActionType.unknown => Icons.chevron_right,
   };
 
@@ -47,7 +46,6 @@ class ChatActionCard extends ConsumerWidget {
       ChatActionType.openPsychologistChat => () => context.go(
         AppRoutes.chatPsychologist,
       ),
-      ChatActionType.openReport => () => context.go(AppRoutes.reports),
       ChatActionType.prepareSummary => () => showSummaryDraftSheet(
         context,
         conversationId,

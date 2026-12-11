@@ -10,7 +10,6 @@ enum ChatActionType {
   prepareSummary,
   callPhone,
   openUrl,
-  openReport,
   unknown,
 }
 
