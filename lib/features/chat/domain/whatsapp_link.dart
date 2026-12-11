@@ -1,3 +1,10 @@
+/// WhatsApp number of MSU's Unit Konsultasi Syariah dan Konseling
+/// (+62 856-5974-1280), the psychologist channel opened from the app.
+const msuWhatsAppNumber = '6285659741280';
+
+/// [msuWhatsAppNumber] as shown to users.
+const msuWhatsAppDisplay = '+62 856-5974-1280';
+
 /// Builds the psychologist WhatsApp link.
 ///
 /// Only a phone number and a generic message are accepted, so no report,

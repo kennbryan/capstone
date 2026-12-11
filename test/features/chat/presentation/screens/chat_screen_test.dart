@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:msu_wellbeing/core/utils/link_launcher.dart';
 
 import '../../../../helpers/fakes.dart';
 import '../../../../helpers/pump_app.dart';
+
+class _MockLauncher extends Mock implements LinkLauncher;
 
 Future<void> _openChat(WidgetTester tester, TestDeps deps) async {
   await pumpApp(tester, deps);
@@ -18,6 +22,7 @@ Future<void> _send(WidgetTester tester, String text) async {
 }
 
 void main() {
+  setUpAll(() => registerFallbackValue(Uri()));
   setUp(ChatMockSource.reset);
 
   testWidgets('shows the AI disclaimer and suggestion chips', (tester) async {
@@ -50,32 +55,27 @@ void main() {
     expect(find.text('Lihat bantuan darurat'), findsOneWidget);
   });
 
-  testWidgets('psychologist segment hides WhatsApp when no number', (
+  testWidgets('psychologist WhatsApp opens the MSU number directly', (
     tester,
   ) async {
-    await _openChat(tester, await TestDeps.signedIn());
-    await tester.tap(find.text('Psikolog'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Chat via WhatsApp'), findsNothing);
-    expect(find.textContaining('belum tersedia'), findsOneWidget);
-  });
-
-  testWidgets('psychologist segment shows WhatsApp with a dummy number', (
-    tester,
-  ) async {
-    final deps = await TestDeps.signedIn(
-      mockSettings: const MockSettings(instant: true, whatsappDummy: true),
+    final launcher = _MockLauncher();
+    when(() => launcher.open(any())).thenAnswer((_) async => true);
+    await pumpApp(
+      tester,
+      await TestDeps.signedIn(),
+      overrides: [linkLauncherProvider.overrideWithValue(launcher)],
     );
-    await _openChat(tester, deps);
+    await tester.tap(find.text('Chat').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Psikolog'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Chat via WhatsApp'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('diarahkan ke WhatsApp'), findsOneWidget);
-    await tester.tap(find.text('Batal'));
-    await tester.pumpAndSettle();
+    final uri =
+        verify(() => launcher.open(captureAny())).captured.single as Uri;
+    expect(uri.host, 'wa.me');
+    expect(uri.path, '/6285659741280');
   });
 
   testWidgets('assistant actions render as cards; unknown ones are hidden', (

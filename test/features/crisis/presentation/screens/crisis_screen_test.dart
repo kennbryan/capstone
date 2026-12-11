@@ -10,6 +10,7 @@ import '../../../../helpers/pump_app.dart';
 class _MockLauncher extends Mock implements LinkLauncher;
 
 void main() {
+  setUpAll(() => registerFallbackValue(Uri()));
   testWidgets('crisis screen shows heading, contacts, and actions', (
     tester,
   ) async {
@@ -29,7 +30,6 @@ void main() {
     expect(find.text('Healing119 (Kemenkes)'), findsOneWidget);
     expect(find.text('Darurat umum'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Latihan napas sekarang'), 200);
-    expect(find.text('Hubungi psikolog MSU'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Darurat umum'), -200);
     await tester.tap(find.text('Darurat umum'));
@@ -37,13 +37,30 @@ void main() {
     verify(() => launcher.dial('112')).called(1);
   });
 
-  testWidgets('psychologist button is hidden without a WhatsApp number', (
-    tester,
-  ) async {
-    await pumpScreen(tester, const CrisisScreen(), await TestDeps.signedIn());
+  testWidgets('MSU is the first contact and opens WhatsApp', (tester) async {
+    final launcher = _MockLauncher();
+    when(() => launcher.open(any())).thenAnswer((_) async => true);
+    await pumpScreen(
+      tester,
+      const CrisisScreen(),
+      await TestDeps.signedIn(),
+      overrides: [linkLauncherProvider.overrideWithValue(launcher)],
+    );
 
-    await tester.scrollUntilVisible(find.textContaining('belum tersedia'), 200);
-    expect(find.text('Hubungi psikolog MSU'), findsNothing);
+    const msu = 'Unit Konsultasi Syariah dan Konseling MSU';
+    final msuTop = tester.getTopLeft(find.text(msu)).dy;
+    expect(
+      msuTop,
+      lessThan(tester.getTopLeft(find.text('Healing119 (Kemenkes)')).dy),
+    );
+    expect(find.textContaining('+62 856-5974-1280'), findsOneWidget);
+
+    await tester.tap(find.text(msu));
+    await tester.pumpAndSettle();
+    final uri =
+        verify(() => launcher.open(captureAny())).captured.single as Uri;
+    expect(uri.toString(), startsWith('https://wa.me/6285659741280'));
+    verifyNever(() => launcher.dial(any()));
   });
 
   testWidgets('"Bantuan" opens the crisis screen from every main tab', (
