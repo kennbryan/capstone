@@ -1,6 +1,11 @@
-name: Build Android APK
+name: Build & Release Android APK
 
 on:
+  push:
+    branches:
+      - develop
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       api_base_url:
@@ -32,17 +37,76 @@ on:
         required: false
         default: false
         type: boolean
+      publish_release:
+        description: "Publikasikan hasil build manual ke GitHub Releases (prerelease)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
+  detect-changes:
+    name: Detect Mobile Changes
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.filter.outputs.should_build }}
+    steps:
+      - name: Checkout repository
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decide whether to build APK
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          # Always build on manual runs and version tags (v*).
+          if [ "${EVENT_NAME}" != "push" ] || [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # If the previous commit is missing (initial push or force-push), build safely.
+          if [ -z "${BEFORE_SHA}" ] || [[ "${BEFORE_SHA}" =~ ^0+$ ]] || ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CHANGED_FILES="$(git diff --name-only "${BEFORE_SHA}" "${CURRENT_SHA}")"
+          echo "Changed files in push:"
+          printf '%s\n' "${CHANGED_FILES}"
+
+          if printf '%s\n' "${CHANGED_FILES}" | grep -Eq '^(lib|assets|android)/|^(pubspec\.yaml|pubspec\.lock|l10n\.yaml|\.github/workflows/build_apk\.yml)$'; then
+            echo "Mobile app files changed; proceeding with APK build."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No mobile app files changed; skipping APK build."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build-apk:
-    name: Build Release APK
+    name: Build & Publish Release APK
+    needs: detect-changes
+    if: needs.detect-changes.outputs.should_build == 'true'
+    concurrency:
+      group: build-apk-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref == 'refs/heads/develop' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -56,19 +120,30 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Validate build configuration
+      - name: Resolve and validate build configuration
         id: config
+        shell: bash
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_SHA: ${{ github.sha }}
           INPUT_API_BASE_URL: ${{ inputs.api_base_url }}
           INPUT_CHATBOT_BASE_URL: ${{ inputs.chatbot_base_url }}
           INPUT_SUPABASE_URL: ${{ inputs.supabase_url }}
           INPUT_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.supabase_publishable_key }}
+          INPUT_APP_ENV: ${{ inputs.app_env }}
+          INPUT_DEMO_LOGIN: ${{ inputs.demo_login }}
+          INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
           SECRET_API_BASE_URL: ${{ secrets.API_BASE_URL }}
           SECRET_CHATBOT_BASE_URL: ${{ secrets.CHATBOT_BASE_URL }}
           SECRET_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SECRET_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-          APP_ENV: ${{ inputs.app_env }}
-          DEMO_LOGIN: ${{ inputs.demo_login }}
+          STAGING_API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL }}
+          STAGING_CHATBOT_BASE_URL: ${{ secrets.STAGING_CHATBOT_BASE_URL }}
+          STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          STAGING_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
 
@@ -76,10 +151,73 @@ jobs:
             printf '%s' "$1" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
           }
 
-          API_BASE_URL="$(trim "${INPUT_API_BASE_URL:-$SECRET_API_BASE_URL}")"
-          CHATBOT_BASE_URL="$(trim "${INPUT_CHATBOT_BASE_URL:-$SECRET_CHATBOT_BASE_URL}")"
-          SUPABASE_URL="$(trim "${INPUT_SUPABASE_URL:-$SECRET_SUPABASE_URL}")"
-          SUPABASE_PUBLISHABLE_KEY="$(trim "${INPUT_SUPABASE_PUBLISHABLE_KEY:-$SECRET_SUPABASE_PUBLISHABLE_KEY}")"
+          PUBSPEC_VERSION="$(awk '/^version:[[:space:]]*/ { print $2; exit }' pubspec.yaml | tr -d '\r' | cut -d'+' -f1)"
+          SHORT_SHA="$(printf '%s' "${GITHUB_SHA}" | cut -c1-7)"
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+
+          # Determine environment, release target, and versioning by trigger type.
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            APP_ENV="${INPUT_APP_ENV:-prod}"
+            DEMO_LOGIN="${INPUT_DEMO_LOGIN:-false}"
+            PUBLISH_RELEASE="${INPUT_PUBLISH_RELEASE:-false}"
+            IS_PRERELEASE="true"
+            BUILD_NAME="${PUBSPEC_VERSION}"
+            if [ "${APP_ENV}" = "staging" ]; then
+              RELEASE_TAG="develop-latest"
+              APK_FILENAME="msu-wellbeing-develop-latest.apk"
+              RELEASE_TITLE="MSU Well-being (Develop Latest)"
+            else
+              RELEASE_TAG="v${PUBSPEC_VERSION}-build.${BUILD_NUMBER}"
+              APK_FILENAME="msu-wellbeing-${RELEASE_TAG}.apk"
+              RELEASE_TITLE="MSU Well-being ${RELEASE_TAG}"
+            fi
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            APP_ENV="prod"
+            DEMO_LOGIN="false"
+            PUBLISH_RELEASE="true"
+            RELEASE_TAG="${GITHUB_REF_NAME}"
+            if [[ "${RELEASE_TAG}" == *-* ]]; then
+              IS_PRERELEASE="true"
+            else
+              IS_PRERELEASE="false"
+            fi
+            TAG_VERSION="${RELEASE_TAG#v}"
+            if [[ "${TAG_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+              BUILD_NAME="${TAG_VERSION}"
+            else
+              BUILD_NAME="${PUBSPEC_VERSION}"
+            fi
+            APK_FILENAME="msu-wellbeing-${RELEASE_TAG}.apk"
+            RELEASE_TITLE="MSU Well-being ${RELEASE_TAG}"
+          else
+            # Push to develop branch -> rolling staging prerelease.
+            APP_ENV="staging"
+            DEMO_LOGIN="false"
+            PUBLISH_RELEASE="true"
+            IS_PRERELEASE="true"
+            RELEASE_TAG="develop-latest"
+            BUILD_NAME="${PUBSPEC_VERSION}-dev.${BUILD_NUMBER}"
+            APK_FILENAME="msu-wellbeing-develop-latest.apk"
+            RELEASE_TITLE="MSU Well-being (Develop Latest)"
+          fi
+
+          # Prefer STAGING_* secrets when building staging, falling back to base secrets.
+          if [ "${APP_ENV}" = "staging" ]; then
+            DEFAULT_API_BASE_URL="${STAGING_API_BASE_URL:-$SECRET_API_BASE_URL}"
+            DEFAULT_CHATBOT_BASE_URL="${STAGING_CHATBOT_BASE_URL:-$SECRET_CHATBOT_BASE_URL}"
+            DEFAULT_SUPABASE_URL="${STAGING_SUPABASE_URL:-$SECRET_SUPABASE_URL}"
+            DEFAULT_SUPABASE_PUBLISHABLE_KEY="${STAGING_SUPABASE_PUBLISHABLE_KEY:-$SECRET_SUPABASE_PUBLISHABLE_KEY}"
+          else
+            DEFAULT_API_BASE_URL="${SECRET_API_BASE_URL}"
+            DEFAULT_CHATBOT_BASE_URL="${SECRET_CHATBOT_BASE_URL}"
+            DEFAULT_SUPABASE_URL="${SECRET_SUPABASE_URL}"
+            DEFAULT_SUPABASE_PUBLISHABLE_KEY="${SECRET_SUPABASE_PUBLISHABLE_KEY}"
+          fi
+
+          API_BASE_URL="$(trim "${INPUT_API_BASE_URL:-$DEFAULT_API_BASE_URL}")"
+          CHATBOT_BASE_URL="$(trim "${INPUT_CHATBOT_BASE_URL:-$DEFAULT_CHATBOT_BASE_URL}")"
+          SUPABASE_URL="$(trim "${INPUT_SUPABASE_URL:-$DEFAULT_SUPABASE_URL}")"
+          SUPABASE_PUBLISHABLE_KEY="$(trim "${INPUT_SUPABASE_PUBLISHABLE_KEY:-$DEFAULT_SUPABASE_PUBLISHABLE_KEY}")"
 
           API_BASE_URL="${API_BASE_URL%/}"
           CHATBOT_BASE_URL="${CHATBOT_BASE_URL%/}"
@@ -87,7 +225,7 @@ jobs:
 
           for var_name in API_BASE_URL CHATBOT_BASE_URL SUPABASE_URL SUPABASE_PUBLISHABLE_KEY; do
             if [ -z "${!var_name}" ]; then
-              echo "::error::Missing required value for ${var_name}. Provide it via workflow input or Repository Secrets."
+              echo "::error::Missing required secret ${var_name}. Configure it under Settings -> Secrets and variables -> Actions."
               exit 1
             fi
           done
@@ -114,25 +252,67 @@ jobs:
             echo "CHATBOT_BASE_URL=${CHATBOT_BASE_URL}"
             echo "SUPABASE_URL=${SUPABASE_URL}"
             echo "SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}"
+            echo "APP_ENV=${APP_ENV}"
+            echo "DEMO_LOGIN=${DEMO_LOGIN}"
+            echo "PUBLISH_RELEASE=${PUBLISH_RELEASE}"
+            echo "IS_PRERELEASE=${IS_PRERELEASE}"
+            echo "RELEASE_TAG=${RELEASE_TAG}"
+            echo "RELEASE_TITLE=${RELEASE_TITLE}"
+            echo "BUILD_NAME=${BUILD_NAME}"
+            echo "BUILD_NUMBER=${BUILD_NUMBER}"
+            echo "SHORT_SHA=${SHORT_SHA}"
+            echo "APK_FILENAME=${APK_FILENAME}"
           } >> "$GITHUB_ENV"
 
+      - name: Configure optional Android release signing
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_B64}" ] && [ -n "${KEYSTORE_PASSWORD}" ] && [ -n "${KEY_PASSWORD}" ] && [ -n "${KEY_ALIAS}" ]; then
+            printf '%s' "${KEYSTORE_B64}" | base64 --decode > android/upload.jks
+            cat > android/key.properties <<EOF
+          storePassword=${KEYSTORE_PASSWORD}
+          keyPassword=${KEY_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          storeFile=../upload.jks
+          EOF
+            echo "SIGNING_MODE=release" >> "$GITHUB_ENV"
+            echo "Android release keystore configured."
+          else
+            echo "SIGNING_MODE=debug" >> "$GITHUB_ENV"
+            echo "::notice::Release keystore secrets not set; APK will be signed with the debug key (fine for internal testing, add ANDROID_KEYSTORE_* secrets before Play Store release)."
+          fi
+
       - name: Configure Gradle memory for CI runner
+        shell: bash
         run: |
           mkdir -p "$HOME/.gradle"
           printf '%s\n' 'org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G -XX:ReservedCodeCacheSize=512m -XX:+HeapDumpOnOutOfMemoryError' >> "$HOME/.gradle/gradle.properties"
 
       - name: Install dependencies and generate code
+        shell: bash
         run: |
           flutter pub get
           flutter gen-l10n
           dart run build_runner build -d
 
+      - name: Quality gate (analyze & test)
+        shell: bash
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
+
       - name: Build Android release APK
-        env:
-          APP_ENV: ${{ inputs.app_env }}
-          DEMO_LOGIN: ${{ inputs.demo_login }}
+        shell: bash
         run: |
           flutter build apk --release \
+            --build-name="${BUILD_NAME}" \
+            --build-number="${BUILD_NUMBER}" \
             --dart-define=APP_ENV="${APP_ENV}" \
             --dart-define=DEMO_LOGIN="${DEMO_LOGIN}" \
             --dart-define=API_BASE_URL="${API_BASE_URL}" \
@@ -140,29 +320,117 @@ jobs:
             --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}"
 
-      - name: Verify APK output and write summary
+      - name: Clean up signing secrets
+        if: always()
+        shell: bash
+        run: rm -f android/upload.jks android/key.properties
+
+      - name: Package APK, checksum, and release notes
+        shell: bash
         env:
-          APP_ENV: ${{ inputs.app_env }}
-          DEMO_LOGIN: ${{ inputs.demo_login }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
-          APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
-          test -f "$APK_PATH"
-          APK_SIZE=$(du -h "$APK_PATH" | cut -f1)
-          APK_SHA=$(sha256sum "$APK_PATH" | awk '{print $1}')
+          SRC_APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -f "${SRC_APK}"
+
+          mkdir -p dist
+          cp "${SRC_APK}" "dist/${APK_FILENAME}"
+
+          (
+            cd dist
+            sha256sum "${APK_FILENAME}" > SHA256SUMS.txt
+          )
+
+          APK_SIZE="$(du -h "dist/${APK_FILENAME}" | cut -f1)"
+          APK_SHA="$(awk '{ print $1 }' dist/SHA256SUMS.txt)"
+          COMMIT_MSG="$(git log -1 --pretty=%s "${GITHUB_SHA}")"
+
+          cat > dist/release_notes.md <<EOF
+          ### Informasi Build
+
+          - **Versi:** \`${BUILD_NAME}+${BUILD_NUMBER}\`
+          - **Environment:** \`${APP_ENV}\`
+          - **Signing:** \`${SIGNING_MODE}\`
+          - **Commit:** \`${SHORT_SHA}\` — ${COMMIT_MSG} (oleh @${GITHUB_ACTOR})
+          - **Ukuran APK:** ${APK_SIZE}
+          - **SHA-256:** \`${APK_SHA}\`
+
+          ### Cara Install
+          1. Unduh \`${APK_FILENAME}\` dari bagian **Assets** di bawah.
+          2. Buka file di perangkat Android untuk memasang atau memperbarui aplikasi.
+          EOF
+
           {
             echo "## Android Release APK Built"
             echo ""
+            echo "- **Version:** \`${BUILD_NAME}+${BUILD_NUMBER}\`"
             echo "- **Environment:** \`${APP_ENV}\`"
+            echo "- **Signing:** \`${SIGNING_MODE}\`"
             echo "- **Demo Login:** \`${DEMO_LOGIN}\`"
-            echo "- **File:** \`app-release.apk\` (${APK_SIZE})"
+            echo "- **File:** \`${APK_FILENAME}\` (${APK_SIZE})"
             echo "- **SHA-256:** \`${APK_SHA}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: msu-wellbeing-${{ inputs.app_env }}-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: msu-wellbeing-${{ env.APP_ENV }}-${{ env.SHORT_SHA }}-apk
+          path: |
+            dist/${{ env.APK_FILENAME }}
+            dist/SHA256SUMS.txt
           retention-days: 14
           if-no-files-found: error
+
+      - name: Publish to GitHub Releases
+        if: env.PUBLISH_RELEASE == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          # For the rolling develop prerelease, advance the develop-latest tag to this commit.
+          if [ "${RELEASE_TAG}" = "develop-latest" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -f "${RELEASE_TAG}" "${GITHUB_SHA}"
+            git push -f origin "refs/tags/${RELEASE_TAG}"
+          fi
+
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" \
+              "dist/${APK_FILENAME}" \
+              dist/SHA256SUMS.txt \
+              --clobber
+            gh release edit "${RELEASE_TAG}" \
+              --title "${RELEASE_TITLE}" \
+              --notes-file dist/release_notes.md \
+              --prerelease="${IS_PRERELEASE}"
+          else
+            CREATE_ARGS=(
+              --target "${GITHUB_SHA}"
+              --title "${RELEASE_TITLE}"
+              --notes-file dist/release_notes.md
+            )
+            if [[ "${RELEASE_TAG}" == v* ]]; then
+              CREATE_ARGS+=(--generate-notes)
+            fi
+            if [ "${IS_PRERELEASE}" = "true" ]; then
+              CREATE_ARGS+=(--prerelease)
+            fi
+            gh release create "${RELEASE_TAG}" \
+              "dist/${APK_FILENAME}" \
+              dist/SHA256SUMS.txt \
+              "${CREATE_ARGS[@]}"
+          fi
+
+          RELEASE_URL="$(gh release view "${RELEASE_TAG}" --json url -q .url)"
+          {
+            echo ""
+            echo "### GitHub Release"
+            echo "- **Tag:** \`${RELEASE_TAG}\`"
+            echo "- **URL:** ${RELEASE_URL}"
+          } >> "$GITHUB_STEP_SUMMARY"
