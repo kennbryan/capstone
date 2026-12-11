@@ -1,0 +1,168 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Backend HTTPS base URL (kosongkan jika sudah diset di Repository Secrets: API_BASE_URL)"
+        required: false
+        type: string
+      chatbot_base_url:
+        description: "Chatbot HTTPS base URL (kosongkan jika sudah diset di Repository Secrets: CHATBOT_BASE_URL)"
+        required: false
+        type: string
+      supabase_url:
+        description: "Supabase HTTPS URL (kosongkan jika sudah diset di Repository Secrets: SUPABASE_URL)"
+        required: false
+        type: string
+      supabase_publishable_key:
+        description: "Supabase publishable key sb_publishable_... (kosongkan jika sudah diset di Secrets)"
+        required: false
+        type: string
+      app_env:
+        description: "Target environment (prod atau staging)"
+        required: false
+        default: "prod"
+        type: choice
+        options:
+          - prod
+          - staging
+      demo_login:
+        description: "Aktifkan akun demo (wajib false untuk prod)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build Release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Validate build configuration
+        id: config
+        env:
+          INPUT_API_BASE_URL: ${{ inputs.api_base_url }}
+          INPUT_CHATBOT_BASE_URL: ${{ inputs.chatbot_base_url }}
+          INPUT_SUPABASE_URL: ${{ inputs.supabase_url }}
+          INPUT_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.supabase_publishable_key }}
+          SECRET_API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          SECRET_CHATBOT_BASE_URL: ${{ secrets.CHATBOT_BASE_URL }}
+          SECRET_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SECRET_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          APP_ENV: ${{ inputs.app_env }}
+          DEMO_LOGIN: ${{ inputs.demo_login }}
+        run: |
+          set -euo pipefail
+
+          trim() {
+            printf '%s' "$1" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+          }
+
+          API_BASE_URL="$(trim "${INPUT_API_BASE_URL:-$SECRET_API_BASE_URL}")"
+          CHATBOT_BASE_URL="$(trim "${INPUT_CHATBOT_BASE_URL:-$SECRET_CHATBOT_BASE_URL}")"
+          SUPABASE_URL="$(trim "${INPUT_SUPABASE_URL:-$SECRET_SUPABASE_URL}")"
+          SUPABASE_PUBLISHABLE_KEY="$(trim "${INPUT_SUPABASE_PUBLISHABLE_KEY:-$SECRET_SUPABASE_PUBLISHABLE_KEY}")"
+
+          API_BASE_URL="${API_BASE_URL%/}"
+          CHATBOT_BASE_URL="${CHATBOT_BASE_URL%/}"
+          SUPABASE_URL="${SUPABASE_URL%/}"
+
+          for var_name in API_BASE_URL CHATBOT_BASE_URL SUPABASE_URL SUPABASE_PUBLISHABLE_KEY; do
+            if [ -z "${!var_name}" ]; then
+              echo "::error::Missing required value for ${var_name}. Provide it via workflow input or Repository Secrets."
+              exit 1
+            fi
+          done
+
+          for url_var in API_BASE_URL CHATBOT_BASE_URL SUPABASE_URL; do
+            if [[ "${!url_var}" != https://* ]]; then
+              echo "::error::${url_var} must start with https://"
+              exit 1
+            fi
+          done
+
+          if [[ "${SUPABASE_PUBLISHABLE_KEY}" != sb_publishable_* ]]; then
+            echo "::error::SUPABASE_PUBLISHABLE_KEY must start with sb_publishable_"
+            exit 1
+          fi
+
+          if [ "${APP_ENV}" = "prod" ] && [ "${DEMO_LOGIN}" = "true" ]; then
+            echo "::error::DEMO_LOGIN must be false when APP_ENV=prod"
+            exit 1
+          fi
+
+          {
+            echo "API_BASE_URL=${API_BASE_URL}"
+            echo "CHATBOT_BASE_URL=${CHATBOT_BASE_URL}"
+            echo "SUPABASE_URL=${SUPABASE_URL}"
+            echo "SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}"
+          } >> "$GITHUB_ENV"
+
+      - name: Configure Gradle memory for CI runner
+        run: |
+          mkdir -p "$HOME/.gradle"
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G -XX:ReservedCodeCacheSize=512m -XX:+HeapDumpOnOutOfMemoryError' >> "$HOME/.gradle/gradle.properties"
+
+      - name: Install dependencies and generate code
+        run: |
+          flutter pub get
+          flutter gen-l10n
+          dart run build_runner build -d
+
+      - name: Build Android release APK
+        env:
+          APP_ENV: ${{ inputs.app_env }}
+          DEMO_LOGIN: ${{ inputs.demo_login }}
+        run: |
+          flutter build apk --release \
+            --dart-define=APP_ENV="${APP_ENV}" \
+            --dart-define=DEMO_LOGIN="${DEMO_LOGIN}" \
+            --dart-define=API_BASE_URL="${API_BASE_URL}" \
+            --dart-define=CHATBOT_BASE_URL="${CHATBOT_BASE_URL}" \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}"
+
+      - name: Verify APK output and write summary
+        env:
+          APP_ENV: ${{ inputs.app_env }}
+          DEMO_LOGIN: ${{ inputs.demo_login }}
+        run: |
+          set -euo pipefail
+          APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
+          test -f "$APK_PATH"
+          APK_SIZE=$(du -h "$APK_PATH" | cut -f1)
+          APK_SHA=$(sha256sum "$APK_PATH" | awk '{print $1}')
+          {
+            echo "## Android Release APK Built"
+            echo ""
+            echo "- **Environment:** \`${APP_ENV}\`"
+            echo "- **Demo Login:** \`${DEMO_LOGIN}\`"
+            echo "- **File:** \`app-release.apk\` (${APK_SIZE})"
+            echo "- **SHA-256:** \`${APK_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: msu-wellbeing-${{ inputs.app_env }}-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+          if-no-files-found: error
